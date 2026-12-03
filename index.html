@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mel'in Tokyo Yıldız Haritası ✨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sky-top: #060818;
+      --sky-mid: #101638;
+      --sky-low: #1f224d;
+      --gold: #ffd460;
+      --cyan: #6be8ff;
+      --text: #f4f7ff;
+      --panel-bg: rgba(11, 15, 36, 0.94);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 50%, var(--sky-low) 70%, #090d1f 100%);
+      color: var(--text);
+      font-family: 'Pixelify Sans', monospace;
+    }
+
+    #worldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      z-index: 1;
+    }
+
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .badge, .btn {
+      background: var(--panel-bg);
+      border: 2px solid var(--gold);
+      color: var(--text);
+      padding: 7px 11px;
+      font-size: 13px;
+      font-family: 'Pixelify Sans', monospace;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+
+    .btn {
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: rgba(255, 212, 96, 0.18);
+    }
+
+    .btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    .hint-bar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(9, 13, 30, 0.92);
+      border: 2px solid rgba(255, 212, 96, 0.55);
+      padding: 7px 14px;
+      font-size: 12px;
+      text-align: center;
+      width: max-content;
+      max-width: 92vw;
+      pointer-events: none;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    .constellation-banner {
+      position: fixed;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      background: rgba(20, 26, 58, 0.95);
+      border: 2px solid var(--gold);
+      color: var(--gold);
+      padding: 6px 14px;
+      font-size: 12px;
+      display: none;
+      text-align: center;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.6);
+      max-width: 92vw;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 18, 0.78);
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-card {
+      background: #0e142e;
+      border: 3px solid var(--gold);
+      max-width: 440px;
+      width: 100%;
+      padding: 20px;
+      position: relative;
+      box-shadow: 0 8px 0 rgba(0, 0, 0, 0.75);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-card.cyan-theme {
+      border-color: var(--cyan);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.14);
+      padding-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      color: var(--gold);
+    }
+
+    .cyan-theme .modal-title {
+      color: var(--cyan);
+    }
+
+    .close-btn {
+      background: none;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 16px;
+    }
+
+    .photo-frame {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #070b1a;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      margin-bottom: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #revealCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .modal-text {
+      font-size: 15px;
+      line-height: 1.55;
+      color: #e6ecff;
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .unlock-box {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .unlock-input {
+      flex: 1;
+      background: #070c1f;
+      border: 2px solid var(--cyan);
+      color: #fff;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .coupon-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .coupon-item {
+      border: 2px dashed var(--cyan);
+      padding: 12px;
+      background: rgba(107, 232, 255, 0.08);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .coupon-item.used {
+      opacity: 0.55;
+      border-style: solid;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .coupon-item h4 {
+      color: var(--cyan);
+      margin-bottom: 4px;
+      font-size: 15px;
+    }
+
+    .gift-silhouette {
+      width: 120px;
+      height: 120px;
+      margin: 12px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(107, 232, 255, 0.22) 0%, transparent 70%);
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="worldCanvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="badge" id="starCounter">★ 0 / 11</div>
+      <div class="badge" style="border-color:#ff6b6b; color:#ffd6d6;">TOKYO 🗼</div>
+    </div>
+    <div class="hud-group">
+      <button class="btn" id="musicToggleBtn">♪ MÜZİK</button>
+      <button class="btn" id="resetTestBtn" title="Test için sıfırla">↺</button>
+    </div>
+  </div>
+
+  <div class="constellation-banner" id="constellationBanner">
+    ✨ Hasır Şapka Takımyıldızı Tamamlandı! ✨
+  </div>
+
+  <div class="hint-bar" id="hintBar">
+    Yıldızlara veya Tokyo'daki dükkanlara dokun ✨
+  </div>
+
+  <div class="modal-backdrop" id="starModal">
+    <div class="modal-card" id="modalCard">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalTitle">Yıldız #1</h3>
+        <button class="close-btn" id="closeModalBtn">✕</button>
+      </div>
+      <div class="photo-frame" id="photoFrame">
+        <canvas id="revealCanvas" width="400" height="300"></canvas>
+      </div>
+      <div id="customContentArea"></div>
+      <p class="modal-text" id="modalText"></p>
+      <div class="modal-actions">
+        <button class="btn" id="replayPixelBtn">Tekrar İzle</button>
+        <button class="btn" id="okModalBtn">Devam Et</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="bgMusic" loop preload="none" src="music.mp3"></audio>
+
+<script>
+const CONFIG = {
+  unlockCode: "1912",
+  spriteSheetSrc: "set-a-sprites.jpg",
+
+  spriteRects: {
+    melIdle:    { rx: 0.115, ry: 0.205, rw: 0.085, rh: 0.145 },
+    melWalkA:   { rx: 0.265, ry: 0.205, rw: 0.085, rh: 0.145 },
+    baranIdle:  { rx: 0.435, ry: 0.205, rw: 0.085, rh: 0.145 },
+    baranWalkA: { rx: 0.565, ry: 0.205, rw: 0.085, rh: 0.145 },
+    coupleBench:{ rx: 0.780, ry: 0.195, rw: 0.180, rh: 0.155 }
+  },
+
+  mainStars: [
+    { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
+    { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "", text: "Buraya 2. anı notu gelecek." },
+    { id: 3,  hx:  0.00, hy:  0.38, title: "3. Yıldız — Ufuk Çizgisi", photo: "", text: "Buraya 3. anı notu gelecek." },
+    { id: 4,  hx:  0.52, hy:  0.32, title: "4. Yıldız — Gülüşün", photo: "", text: "Buraya 4. anı notu gelecek." },
+    { id: 5,  hx:  1.00, hy:  0.14, title: "5. Yıldız — Doğu Rüzgarı", photo: "", text: "Buraya 5. anı notu gelecek." },
+    { id: 6,  hx: -0.54, hy: -0.05, title: "6. Yıldız — Kırmızı Şerit", photo: "", text: "Buraya 6. anı notu gelecek." },
+    { id: 7,  hx: -0.44, hy: -0.44, title: "7. Yıldız — Bulutlara Doğru", photo: "", text: "Buraya 7. anı notu gelecek." },
+    { id: 8,  hx: -0.18, hy: -0.76, title: "8. Yıldız — Zirveye Yakın", photo: "", text: "Buraya 8. anı notu gelecek." },
+    { id: 9,  hx:  0.18, hy: -0.76, title: "9. Yıldız — Kutup Yıldızım", photo: "", text: "Buraya 9. anı notu gelecek." },
+    { id: 10, hx:  0.44, hy: -0.44, title: "10. Yıldız — Tokyo Geceleri", photo: "", text: "Buraya 10. anı notu gelecek." },
+    { id: 11, hx:  0.54, hy: -0.05, title: "11. Yıldız — Tokyo Rotası", photo: "", text: "Hasır şapka tamamlandı! 19 Aralık'ta Tokyo'da görüşmek üzere..." }
+  ],
+
+  dec19Stars: [
+    { id: "dec1", x: 0.86, y: 0.14, title: "19 Aralık — Haneda İnişi & Kavuşma", type: "gift" },
+    { id: "dec2", x: 0.75, y: 0.22, title: "19 Aralık — İlk Fotoğraf Çerçevesi", type: "polaroid" },
+    { id: "dec3", x: 0.90, y: 0.27, title: "19 Aralık — Tokyo Macera Kuponları", type: "coupons" }
+  ],
+
+  coupons: [
+    { id: "c1", title: "Comiket / Kuyruk Jokeri", desc: "İstediğin bir sırada bekleme görevini tamamen bana devretme hakkı." },
+    { id: "c2", title: "Rota Kaptanı Kartı", desc: "O günkü tüm Tokyo planını iptal edip rotayı tamamen senin çizme hakkın." },
+    { id: "c3", title: "Sınırsız Kahve & Tatlı Bileti", desc: "Seçtiğin bir kafede hesap düşünmeden istediğin her şeyi söyleme hakkı." }
+  ],
+
+  interactions: {
+    ramen: [
+      "いらっしゃいませ！ (Hoş geldin!)",
+      "おいしいラーメン！ (Nefis ramen!)",
+      "いただきます！ (Afiyet olsun!)",
+      "あったかいスープ〜 (Sıcacık çorba~)"
+    ],
+    pokecenter: [
+      "Pika pika! ⚡",
+      "Pokémon'ların iyileştirildi! ♪",
+      "Pi-pikachu! ♥",
+      "Eevee: Vee-vee! ✨",
+      "Macera zamanı! ⚡"
+    ],
+    vending: [
+      "Kutu düştü: Sıcak Matcha Latte 🍵",
+      "Kutu düştü: Soğuk Ramune Gazozu 🫧",
+      "Kutu düştü: Boss Siyah Kahve ☕",
+      "Kutu düştü: Şeftalili Buzlu Çay 🍑"
+    ],
+    gachapon: [
+      "Gachapon: Altın Hasır Şapka Rozeti! 👒",
+      "Gachapon: Parlayan Yıldız Anahtarlık! ⭐",
+      "Gachapon: Mini Uyuyan Pikachu! ⚡",
+      "Gachapon: Tokyo Tower Figürü! 🗼"
+    ],
+    tower: [
+      "Tokyo Tower: 333m ✨",
+      "19 Aralık'ta yakından göreceğiz! 🗼",
+      "Gece ışıkları parlıyor ✨"
+    ]
+  }
+};
+
+const spriteSheet = new Image();
+let spriteSheetLoaded = false;
+spriteSheet.onload = () => { spriteSheetLoaded = true; };
+spriteSheet.onerror = () => { spriteSheetLoaded = false; };
+spriteSheet.src = CONFIG.spriteSheetSrc;
+
+function drawSheetFrame(rectKey, centerX, bottomY, targetH, flipX = false) {
+  const r = CONFIG.spriteRects[rectKey];
+  if (!spriteSheetLoaded || !spriteSheet.naturalWidth || !r) {
+    const w = targetH * 0.55;
+    ctx.save();
+    ctx.fillStyle = rectKey.startsWith("mel") ? "#df2e38" : "#4f5a3e";
+    ctx.fillRect(Math.round(centerX - w / 2), Math.round(bottomY - targetH), Math.round(w), Math.round(targetH));
+    ctx.restore();
+    return;
+  }
+
+  const sx = Math.round(r.rx * spriteSheet.naturalWidth);
+  const sy = Math.round(r.ry * spriteSheet.naturalHeight);
+  const sw = Math.round(r.rw * spriteSheet.naturalWidth);
+  const sh = Math.round(r.rh * spriteSheet.naturalHeight);
+
+  const aspect = sw / Math.max(1, sh);
+  const targetW = targetH * aspect;
+
+  ctx.save();
+  ctx.translate(Math.round(centerX), Math.round(bottomY));
+  if (flipX) ctx.scale(-1, 1);
+  ctx.drawImage(
+    spriteSheet,
+    sx, sy, sw, sh,
+    Math.round(-targetW / 2), Math.round(-targetH),
+    Math.round(targetW), Math.round(targetH)
+  );
+  ctx.restore();
+}
+
+function drawCoupleBenchFromSheet(melX, baranX, groundY, targetH, mode, time) {
+  const midX = (melX + baranX) / 2;
+  const r = CONFIG.spriteRects.coupleBench;
+  const aspect = spriteSheetLoaded && spriteSheet.naturalWidth
+    ? (r.rw * spriteSheet.naturalWidth) / Math.max(1, r.rh * spriteSheet.naturalHeight)
+    : 1.16;
+
+  const benchH = targetH * 1.05;
+  const benchW = benchH * aspect;
+
+  ctx.save();
+  if (spriteSheetLoaded && spriteSheet.naturalWidth) {
+    const sx = Math.round(r.rx * spriteSheet.naturalWidth);
+    const sy = Math.round(r.ry * spriteSheet.naturalHeight);
+    const sw = Math.round(r.rw * spriteSheet.naturalWidth);
+    const sh = Math.round(r.rh * spriteSheet.naturalHeight);
+
+    ctx.drawImage(
+      spriteSheet,
+      sx, sy, sw, sh,
+      Math.round(midX - benchW / 2),
+      Math.round(groundY - benchH),
+      Math.round(benchW),
+      Math.round(benchH)
+    );
+  } else {
+    ctx.fillStyle = "#6f4528";
+    ctx.fillRect(Math.round(midX - 38), Math.round(groundY - 24), 76, 24);
+  }
+
+  const bob = Math.sin(time * 0.005) * 4;
+  ctx.textAlign = "center";
+  if (mode === "kiss") {
+    ctx.font = "bold 18px 'Pixelify Sans'";
+    ctx.fillStyle = "#ff3366";
+    ctx.fillText("♥ ♥", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
+  } else if (mode === "hug") {
+    ctx.font = "16px 'Pixelify Sans'";
+    ctx.fillStyle = "#ff5d8f";
+    ctx.fillText("♥", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
+  } else {
+    ctx.font = "15px 'Pixelify Sans'";
+    ctx.fillStyle = "#ffd460";
+    ctx.fillText("✦", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
+  }
+  ctx.restore();
+}
+
+let sharedAudioCtx = null;
+
+function getAudioContext() {
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+function playTone(ctx, freq, startTime, duration, type = "triangle", volume = 0.08, slideTo = null) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startTime);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, startTime + duration);
+  gain.gain.setValueAtTime(volume, startTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(startTime);
+  osc.stop(startTime + duration);
+}
+
+function playInteractionSFX(zoneId) {
+  try {
+    const ctx = getAudioContext();
+    const now = ctx.currentTime;
+
+    if (zoneId === "pokecenter") {
+      [
+        { f: 987.77, t: 0.00, d: 0.13 },
+        { f: 987.77, t: 0.15, d: 0.13 },
+        { f: 987.77, t: 0.30, d: 0.13 },
+        { f: 830.61, t: 0.45, d: 0.13 },
+        { f: 1318.51, t: 0.60, d: 0.36 }
+      ].forEach(n => playTone(ctx, n.f, now + n.t, n.d, "square", 0.055));
+    } else if (zoneId === "vending") {
+      playTone(ctx, 1318.51, now, 0.07, "sine", 0.08);
+      playTone(ctx, 1760.00, now + 0.07, 0.14, "sine", 0.08);
+      playTone(ctx, 140.00, now + 0.22, 0.18, "sawtooth", 0.04, 110);
+      playTone(ctx, 130.00, now + 0.43, 0.16, "triangle", 0.12, 52);
+    } else if (zoneId === "gachapon") {
+      playTone(ctx, 420, now, 0.05, "square", 0.06);
+      playTone(ctx, 540, now + 0.09, 0.05, "square", 0.06);
+      playTone(ctx, 720, now + 0.22, 0.12, "triangle", 0.09, 320);
+      playTone(ctx, 520, now + 0.36, 0.10, "triangle", 0.07, 360);
+    } else if (zoneId === "ramen") {
+      playTone(ctx, 587.33, now, 0.22, "triangle", 0.09);
+      playTone(ctx, 880.00, now + 0.14, 0.35, "triangle", 0.09);
+    } else if (zoneId === "tower") {
+      [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((f, idx) => {
+        playTone(ctx, f, now + idx * 0.07, 0.28, "sine", 0.06);
+      });
+    } else if (zoneId === "star") {
+      playTone(ctx, 783.99, now, 0.14, "triangle", 0.07);
+      playTone(ctx, 1046.50, now + 0.11, 0.26, "triangle", 0.07);
+    } else if (zoneId === "airplane") {
+      playTone(ctx, 320, now, 0.9, "sine", 0.04, 140);
+    }
+  } catch (_) {}
+}
+
+const STORAGE_STARS_KEY = "mel_bday_stars_v11";
+const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v9";
+const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v9";
+const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v9";
+const STORAGE_COUPONS_KEY = "mel_used_coupons_v9";
+
+const discoveredArr = JSON.parse(localStorage.getItem(STORAGE_STARS_KEY) || "[]");
+const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
+const savedDec19Count = parseInt(localStorage.getItem(STORAGE_DEC19_COUNT_KEY) || "1", 10);
+const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_KEY) || "[]");
+
+const COUPLE_BENCH_MODES = ["gaze", "hug", "kiss"];
+
+const state = {
+  discoveredStars: new Set(discoveredArr),
+  unlockedCount: Math.min(CONFIG.mainStars.length, discoveredArr.length + 1),
+  dec19Unlocked: savedDec19Unlocked,
+  dec19UnlockedCount: savedDec19Unlocked ? Math.max(2, savedDec19Count) : 1,
+  dec19Visited: new Set(savedDec19Visited),
+  usedCoupons: new Set(JSON.parse(localStorage.getItem(STORAGE_COUPONS_KEY) || "[]")),
+  coupleBenchMode: "gaze",
+  coupleBenchModeIndex: 0,
+  mel: {
+    x: 0.45, targetX: 0.45, facing: 1, walking: false, sittingTogether: false,
+    gazingStar: null, pendingStar: null, pendingZone: null, walkTimer: 0
+  },
+  baran: {
+    active: savedDec19Unlocked, x: savedDec19Unlocked ? 0.54 : 1.15, targetX: 0.54,
+    facing: -1, walking: false, walkTimer: 0
+  },
+  airplane: null,
+  speechBubbles: [],
+  propSparks: [],
+  towerGlowTimer: 0,
+  interactionIndices: { ramen: 0, pokecenter: 0, vending: 0, gachapon: 0, tower: 0 },
+  interactiveZones: [],
+  bgStars: [],
+  stardust: [],
+  cityBuildings: [],
+  activeStarObj: null,
+  musicPlaying: false,
+  synthTimer: null,
+  lastFrameTime: performance.now()
+};
+
+function pickNextCoupleBenchMode() {
+  state.coupleBenchModeIndex = (state.coupleBenchModeIndex + 1) % COUPLE_BENCH_MODES.length;
+  state.coupleBenchMode = COUPLE_BENCH_MODES[state.coupleBenchModeIndex];
+}
+
+const canvas = document.getElementById("worldCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  initSceneElements();
+}
+window.addEventListener("resize", resizeCanvas);
+
+function initSceneElements() {
+  state.bgStars = [];
+  const count = Math.floor((canvas.width * canvas.height) / 11000);
+  for (let i = 0; i < count; i++) {
+    state.bgStars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * (canvas.height * 0.54),
+      size: Math.random() < 0.75 ? 2 : 3,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.018 + Math.random() * 0.025
+    });
+  }
+
+  state.cityBuildings = [];
+  let bx = 0;
+  let idx = 0;
+  while (bx < canvas.width + 60) {
+    const bw = 34 + ((idx * 23) % 44);
+    const bh = 52 + ((idx * 37) % 98);
+    const windows = [];
+    for (let wy = 10; wy < bh - 12; wy += 12) {
+      for (let wx = 6; wx < bw - 8; wx += 10) {
+        if ((idx + wy + wx) % 3 !== 0) {
+          windows.push({ wx, wy, color: (wx + wy) % 4 === 0 ? "#7dd3fc" : "#fde047" });
+        }
+      }
+    }
+    state.cityBuildings.push({ x: bx, w: bw, h: bh, hasAntenna: idx % 3 === 0, windows });
+    bx += bw - 4;
+    idx++;
+  }
+}
+resizeCanvas();
+
+function getMainStarScreenPos(star) {
+  const centerX = canvas.width < 520 ? canvas.width * 0.42 : canvas.width * 0.44;
+  const centerY = canvas.height * 0.34;
+  const halfW = Math.min(canvas.width * 0.36, 220);
+  const halfH = Math.max(halfW * 0.72, canvas.height * 0.13);
+  return { x: centerX + star.hx * halfW, y: centerY + star.hy * halfH };
+}
+
+function drawRamenStall(x, groundY, time, isMobile) {
+  const w = isMobile ? 104 : 136;
+  const h = isMobile ? 96 : 114;
+  const topY = groundY - h;
+
+  ctx.fillStyle = "#451a03";
+  ctx.fillRect(x + 8, topY + 22, w - 16, h - 22);
+  ctx.fillStyle = "#f59e0b";
+  ctx.globalAlpha = 0.25;
+  ctx.fillRect(x + 12, topY + 24, w - 24, 34);
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(x + 6, groundY - 34, w - 12, 34);
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(x + 4, groundY - 38, w - 8, 5);
+
+  [x + 24, x + w - 38].forEach(bx => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(bx, groundY - 43, 14, 5);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(bx + 2, groundY - 41, 10, 2);
+  });
+
+  const curtainCount = isMobile ? 3 : 4;
+  const curtainW = Math.floor((w - 22) / curtainCount) - 3;
+  for (let i = 0; i < curtainCount; i++) {
+    const nx = x + 11 + i * (curtainW + 3);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(nx, topY + 22, curtainW, 22);
+    ctx.fillStyle = "#fef2f2";
+    ctx.fillRect(nx + 4, topY + 28, Math.max(5, curtainW - 8), 2);
+    ctx.fillRect(nx + 6, topY + 33, Math.max(3, curtainW - 12), 4);
+  }
+
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x, topY + 12, w, 10);
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(x + 5, topY + 7, w - 10, 6);
+
+  const signW = isMobile ? 58 : 70;
+  const signX = x + Math.floor((w - signW) / 2);
+  const signY = topY - 14;
+  ctx.fillStyle = "#fffbeb";
+  ctx.fillRect(signX, signY, signW, 20);
+  ctx.strokeStyle = "#dc2626";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(signX, signY, signW, 20);
+
+  ctx.fillStyle = "#dc2626";
+  ctx.font = isMobile ? "bold 10px sans-serif" : "bold 11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ラーメン", signX + Math.floor(signW / 2), signY + 14);
+
+  const steamOff = Math.floor(Math.sin(time * 0.005) * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.fillRect(signX + 12, signY - 5 + steamOff, 2, 4);
+  ctx.fillRect(signX + signW - 14, signY - 6 - steamOff, 2, 4);
+
+  const sway = Math.round(Math.sin(time * 0.003) * 1.5);
+  [x - 4, x + w - 5].forEach(lx => {
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(lx + sway, topY + 22, 9, 15);
+    ctx.fillStyle = "#fde047";
+    ctx.fillRect(lx + 2 + sway, topY + 25, 5, 9);
+  });
+
+  state.interactiveZones.push({
+    id: "ramen", x: x - 4, y: signY, w: w + 8, h: h + 14,
+    anchorX: x + w / 2, anchorY: signY - 6, walkTargetX: (x + w / 2) / canvas.width
+  });
+}
+
+function drawVendingMachine(x, groundY) {
+  const w = 34, h = 68, topY = groundY - h;
+  ctx.fillStyle = "#1d3557";
+  ctx.fillRect(x, topY, w, h);
+  ctx.fillStyle = "#2b4c7e";
+  ctx.fillRect(x + 2, topY + 2, w - 4, 6);
+  ctx.fillStyle = "#e0f2fe";
+  ctx.fillRect(x + 4, topY + 10, w - 8, 30);
+
+  const colors = ["#ef4444", "#22c55e", "#f59e0b", "#3b82f6", "#ec4899", "#14b8a6"];
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 3; c++) {
+      ctx.fillStyle = colors[(r * 3 + c) % colors.length];
+      ctx.fillRect(x + 6 + c * 8, topY + 14 + r * 13, 5, 7);
+    }
+  }
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 6, topY + 48, w - 12, 11);
+
+  state.interactiveZones.push({
+    id: "vending", x, y: topY, w, h,
+    anchorX: x + w / 2, anchorY: topY - 6, walkTargetX: (x + w / 2) / canvas.width
+  });
+}
+
+function drawGachaponMachine(x, groundY) {
+  const w = 32, h = 58, topY = groundY - h;
+  ctx.fillStyle = "#e11d48";
+  ctx.fillRect(x, topY + 24, w, h - 24);
+  ctx.fillStyle = "#be123c";
+  ctx.fillRect(x + 4, topY + 34, w - 8, 14);
+  ctx.fillStyle = "#bae6fd";
+  ctx.fillRect(x + 2, topY + 4, w - 4, 20);
+  ctx.fillStyle = "#f43f5e";
+  ctx.fillRect(x, topY, w, 4);
+
+  [
+    { cx: 6, cy: 16, col: "#facc15" },
+    { cx: 14, cy: 15, col: "#38bdf8" },
+    { cx: 21, cy: 17, col: "#f472b6" },
+    { cx: 10, cy: 9, col: "#4ade80" },
+    { cx: 18, cy: 10, col: "#fb923c" }
+  ].forEach(c => {
+    ctx.fillStyle = c.col;
+    ctx.fillRect(x + c.cx, topY + c.cy, 5, 5);
+  });
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x + 12, topY + 27, 8, 4);
+
+  state.interactiveZones.push({
+    id: "gachapon", x, y: topY, w, h,
+    anchorX: x + w / 2, anchorY: topY - 6, walkTargetX: (x + w / 2) / canvas.width
+  });
+}
+
+function drawPokemonCenter(x, groundY, isMobile) {
+  const w = isMobile ? 114 : 148;
+  const h = isMobile ? 106 : 124;
+  const topY = groundY - h;
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(x, topY + 20, w, h - 20);
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(x, topY + 20, w, 14);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(x, topY + 34, w, 4);
+
+  const signW = isMobile ? 88 : 104;
+  const signX = x + Math.floor((w - signW) / 2);
+  const signY = topY - 8;
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(signX, signY, signW, 26);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(signX, signY, signW, 26);
+
+  const pbX = signX + 15, pbY = signY + 13;
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath();
+  ctx.arc(pbX, pbY, 8, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(pbX, pbY, 8, 0, Math.PI);
+  ctx.fill();
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(pbX - 8, pbY - 1, 16, 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(pbX - 2, pbY - 2, 4, 4);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = isMobile ? "bold 10px 'Pixelify Sans'" : "bold 11px 'Pixelify Sans'";
+  ctx.textAlign = "left";
+  ctx.fillText("POKÉ CENTER", signX + 27, signY + 17);
+
+  const winW = isMobile ? 26 : 38;
+  ctx.fillStyle = "#bae6fd";
+  ctx.fillRect(x + 10, topY + 46, winW, h - 62);
+  ctx.fillRect(x + w - 10 - winW, topY + 46, winW, h - 62);
+
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(x + 17, groundY - 30, 12, 14);
+  ctx.fillRect(x + 18, groundY - 35, 3, 5);
+  ctx.fillRect(x + 25, groundY - 35, 3, 5);
+
+  ctx.fillStyle = "#fb923c";
+  ctx.fillRect(x + w - 29, groundY - 29, 12, 13);
+
+  const doorW = isMobile ? 30 : 36;
+  const doorX = x + Math.floor((w - doorW) / 2);
+  ctx.fillStyle = "#7dd3fc";
+  ctx.fillRect(doorX, topY + 48, doorW, h - 48);
+  ctx.fillStyle = "#0369a1";
+  ctx.fillRect(doorX + Math.floor(doorW / 2), topY + 48, 2, h - 48);
+
+  state.interactiveZones.push({
+    id: "pokecenter", x, y: signY, w, h: h + 8,
+    anchorX: x + w / 2, anchorY: signY - 6, walkTargetX: (x + w / 2) / canvas.width
+  });
+}
+
+function drawTokyoLandscape(time, dt) {
+  state.interactiveZones = [];
+  const isMobile = canvas.width < 560;
+  const horizonY = Math.round(canvas.height * 0.62);
+  const promenadeY = Math.round(canvas.height * 0.85);
+
+  if (state.towerGlowTimer > 0) {
+    state.towerGlowTimer = Math.max(0, state.towerGlowTimer - dt);
+  }
+
+  state.cityBuildings.forEach((b, i) => {
+    const topY = horizonY - b.h;
+    ctx.fillStyle = i % 2 === 0 ? "#0c122b" : "#111836";
+    ctx.fillRect(b.x, topY, b.w, b.h);
+    b.windows.forEach(win => {
+      ctx.fillStyle = win.color;
+      ctx.globalAlpha = 0.6;
+      ctx.fillRect(b.x + win.wx, topY + win.wy, 4, 5);
+    });
+    ctx.globalAlpha = 1;
+    if (b.hasAntenna) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(b.x + Math.floor(b.w / 2), topY - 14, 2, 14);
+      if (Math.sin(time * 0.005 + i) > 0) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(b.x + Math.floor(b.w / 2) - 1, topY - 16, 4, 4);
+      }
+    }
+  });
+
+  const towerX = Math.round(canvas.width * 0.45);
+  const towerBaseY = horizonY;
+  const towerH = Math.min(175, Math.round(canvas.height * 0.25));
+  const towerTopY = towerBaseY - towerH;
+  const towerActive = state.towerGlowTimer > 0;
+
+  ctx.save();
+  if (towerActive) {
+    const glow = ctx.createRadialGradient(towerX, towerTopY + towerH * 0.5, 4, towerX, towerTopY + towerH * 0.5, 95);
+    glow.addColorStop(0, "rgba(255, 212, 96, 0.45)");
+    glow.addColorStop(1, "rgba(255, 90, 54, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(towerX, towerTopY + towerH * 0.5, 95, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = towerActive ? "#ffd460" : "#ff5a36";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(towerX - 26, towerBaseY);
+  ctx.lineTo(towerX - 8, towerTopY + towerH * 0.45);
+  ctx.lineTo(towerX - 3, towerTopY + 18);
+  ctx.moveTo(towerX + 26, towerBaseY);
+  ctx.lineTo(towerX + 8, towerTopY + towerH * 0.45);
+  ctx.lineTo(towerX + 3, towerTopY + 18);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(towerX - 1, towerTopY, 3, 20);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(towerX - 2, towerTopY - 3, 5, 4);
+
+  ctx.fillStyle = towerActive ? "#6be8ff" : "#ff7b54";
+  ctx.fillRect(towerX - 13, towerTopY + Math.round(towerH * 0.44), 26, 8);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(towerX - 11, towerTopY + Math.round(towerH * 0.44) + 2, 22, 3);
+
+  ctx.fillStyle = towerActive ? "#6be8ff" : "#ff7b54";
+  ctx.fillRect(towerX - 7, towerTopY + 22, 14, 6);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(towerX - 5, towerTopY + 24, 10, 2);
+
+  for (let yOff = 34; yOff < towerH - 8; yOff += 14) {
+    const spread = Math.round((yOff / towerH) * 21);
+    ctx.fillStyle = towerActive ? "#6be8ff" : (yOff % 28 === 0 ? "#ffd166" : "#ff5a36");
+    ctx.fillRect(towerX - spread, towerTopY + yOff, spread * 2, 2);
+  }
+  ctx.restore();
+
+  state.interactiveZones.push({
+    id: "tower", x: towerX - 28, y: towerTopY, w: 56, h: towerH,
+    anchorX: towerX, anchorY: towerTopY + 20, walkTargetX: towerX / canvas.width
+  });
+
+  const riverGrad = ctx.createLinearGradient(0, horizonY, 0, promenadeY);
+  riverGrad.addColorStop(0, "#0d1633");
+  riverGrad.addColorStop(1, "#070c1f");
+  ctx.fillStyle = riverGrad;
+  ctx.fillRect(0, horizonY, canvas.width, promenadeY - horizonY);
+
+  for (let ry = horizonY + 6; ry < promenadeY - 18; ry += 7) {
+    const wave = Math.sin(time * 0.003 + ry * 0.2) * 5;
+    const rw = Math.max(6, 26 - (ry - horizonY) * 0.14);
+    ctx.fillStyle = ry % 14 === 0 ? "rgba(255, 123, 84, 0.35)" : "rgba(255, 209, 102, 0.25)";
+    ctx.fillRect(Math.round(towerX - rw / 2 + wave), ry, Math.round(rw), 3);
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const rx = ((i * 83 + Math.sin(time * 0.001 + i) * 8) % canvas.width);
+    const ry = horizonY + 12 + ((i * 19) % Math.max(20, promenadeY - horizonY - 30));
+    ctx.fillStyle = i % 2 === 0 ? "rgba(125, 211, 252, 0.22)" : "rgba(253, 224, 71, 0.22)";
+    ctx.fillRect(Math.round(rx), ry, 14, 2);
+  }
+
+  const railY = promenadeY - 22;
+  ctx.fillStyle = "#1e2642";
+  ctx.fillRect(0, railY, canvas.width, 4);
+  ctx.fillRect(0, railY + 10, canvas.width, 3);
+  for (let px = 16; px < canvas.width; px += 48) {
+    ctx.fillRect(px, railY, 4, 22);
+  }
+
+  const ramenW = isMobile ? 104 : 136;
+  const ramenX = isMobile ? 6 : Math.round(canvas.width * 0.03);
+  drawRamenStall(ramenX, promenadeY, time, isMobile);
+
+  const vmX = ramenX + ramenW + (isMobile ? 6 : 14);
+  drawVendingMachine(vmX, promenadeY);
+
+  const pkmnW = isMobile ? 114 : 148;
+  const pkmnX = canvas.width - pkmnW - (isMobile ? 6 : Math.round(canvas.width * 0.03));
+  const gachaX = pkmnX - 32 - (isMobile ? 6 : 14);
+  drawGachaponMachine(gachaX, promenadeY);
+  drawPokemonCenter(pkmnX, promenadeY, isMobile);
+
+  ctx.fillStyle = "#1b2238";
+  ctx.fillRect(0, promenadeY, canvas.width, canvas.height - promenadeY);
+  ctx.fillStyle = "#2b3554";
+  ctx.fillRect(0, promenadeY, canvas.width, 4);
+
+  ctx.fillStyle = "#131829";
+  for (let tx = 0; tx < canvas.width; tx += 36) {
+    ctx.fillRect(tx, promenadeY + 4, 2, canvas.height - promenadeY);
+  }
+  ctx.fillRect(0, promenadeY + 24, canvas.width, 2);
+
+  return { promenadeY, horizonY };
+}
+
+function triggerAirplaneLanding() {
+  const horizonY = canvas.height * 0.62;
+  playInteractionSFX("airplane");
+  state.airplane = {
+    progress: 0, startX: canvas.width * 0.96, startY: canvas.height * 0.11,
+    endX: canvas.width * 0.62, endY: horizonY - 4, trail: []
+  };
+}
+
+function updateAndDrawAirplane(dt, time) {
+  if (!state.airplane) return;
+  const ap = state.airplane;
+  ap.progress += dt * 0.34;
+  const t = Math.min(1, ap.progress);
+  const ease = 1 - Math.pow(1 - t, 1.5);
+  const x = ap.startX + (ap.endX - ap.startX) * t;
+  const y = ap.startY + (ap.endY - ap.startY) * ease;
+  const scale = 1.25 - 0.75 * t;
+
+  if (Math.random() < 0.75) {
+    ap.trail.push({ x: x + 12 * scale, y: y - 2 * scale, alpha: 0.75 });
+  }
+
+  for (let i = ap.trail.length - 1; i >= 0; i--) {
+    const tr = ap.trail[i];
+    tr.alpha -= dt * 0.45;
+    if (tr.alpha <= 0) { ap.trail.splice(i, 1); continue; }
+    ctx.fillStyle = `rgba(224, 242, 254, ${tr.alpha})`;
+    ctx.fillRect(Math.round(tr.x), Math.round(tr.y), 3, 3);
+  }
+
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "#e11d48";
+  ctx.fillRect(10, -10, 5, 7);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(-14, -4, 28, 6);
+  ctx.fillRect(-18, -2, 4, 4);
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(-12, -1, 24, 2);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillRect(-2, 0, 10, 5);
+  if (Math.floor(time / 150) % 2 === 0) {
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(2, 3, 3, 3);
+  }
+  ctx.restore();
+
+  if (t >= 1) {
+    spawnPropSparks(ap.endX, ap.endY, "#6be8ff", 18);
+    showSpeechBubble(ap.endX, ap.endY - 14, "Haneda'ya iniş yapıldı! ✈️", "#6be8ff");
+    state.airplane = null;
+    state.baran.active = true;
+    state.baran.x = 1.08;
+  }
+}
+
+function showSpeechBubble(x, y, text, borderColor = "#ffd460") {
+  state.speechBubbles = state.speechBubbles.filter(b => Math.hypot(b.x - x, b.y - y) > 40);
+  state.speechBubbles.push({ x, y, text, borderColor, timer: 2.6, maxTimer: 2.6 });
+}
+
+function spawnPropSparks(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 18 + Math.random() * 42;
+    state.propSparks.push({
+      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 15,
+      color, alpha: 1, size: Math.random() < 0.5 ? 3 : 4
+    });
+  }
+}
+
+function updateAndDrawSpeechBubbles(dt) {
+  for (let i = state.speechBubbles.length - 1; i >= 0; i--) {
+    const b = state.speechBubbles[i];
+    b.timer -= dt;
+    if (b.timer <= 0) { state.speechBubbles.splice(i, 1); continue; }
+
+    const alpha = Math.min(1, b.timer * 2);
+    const floatY = b.y - (1 - b.timer / b.maxTimer) * 14;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = "bold 12px 'Pixelify Sans', sans-serif";
+    const textW = ctx.measureText(b.text).width;
+    const padX = 10;
+    const boxW = textW + padX * 2;
+    const boxH = 26;
+    const drawX = Math.max(8, Math.min(canvas.width - boxW - 8, Math.round(b.x - boxW / 2)));
+    const drawY = Math.max(58, Math.round(floatY - boxH));
+
+    ctx.fillStyle = "rgba(10, 15, 36, 0.95)";
+    ctx.fillRect(drawX, drawY, boxW, boxH);
+    ctx.strokeStyle = b.borderColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(drawX, drawY, boxW, boxH);
+
+    const tailX = Math.max(drawX + 10, Math.min(drawX + boxW - 10, Math.round(b.x)));
+    ctx.fillStyle = b.borderColor;
+    ctx.fillRect(tailX - 2, drawY + boxH, 4, 4);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.fillText(b.text, drawX + boxW / 2, drawY + 17);
+    ctx.restore();
+  }
+}
+
+function updateAndDrawPropSparks(dt) {
+  for (let i = state.propSparks.length - 1; i >= 0; i--) {
+    const p = state.propSparks[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 45 * dt;
+    p.alpha -= dt * 1.4;
+    if (p.alpha <= 0) { state.propSparks.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = p.alpha;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    ctx.restore();
+  }
+}
+
+function drawConstellationLines() {
+  const edges = [
+    [0, 1], [1, 2], [2, 3], [3, 4],
+    [1, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 3]
+  ];
+
+  ctx.save();
+  if (state.discoveredStars.size === CONFIG.mainStars.length) {
+    const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
+    const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
+    const pTop = getMainStarScreenPos(CONFIG.mainStars[7]);
+    const midX = (pLeft.x + pRight.x) / 2;
+    const midY = (pLeft.y + pTop.y) / 2;
+
+    const hatGlow = ctx.createRadialGradient(midX, midY, 8, midX, midY, Math.abs(pRight.x - pLeft.x) * 1.15);
+    hatGlow.addColorStop(0, "rgba(255, 212, 96, 0.22)");
+    hatGlow.addColorStop(1, "rgba(255, 212, 96, 0)");
+    ctx.fillStyle = hatGlow;
+    ctx.beginPath();
+    ctx.arc(midX, midY, Math.abs(pRight.x - pLeft.x) * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  edges.forEach(([i, j]) => {
+    const s1 = CONFIG.mainStars[i], s2 = CONFIG.mainStars[j];
+    const bothRevealed = (i < state.unlockedCount) && (j < state.unlockedCount);
+    const firstDiscovered = state.discoveredStars.has(s1.id);
+
+    if (bothRevealed && firstDiscovered) {
+      const p1 = getMainStarScreenPos(s1), p2 = getMainStarScreenPos(s2);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.strokeStyle = state.discoveredStars.size === CONFIG.mainStars.length
+        ? "rgba(255, 212, 96, 0.9)"
+        : "rgba(255, 212, 96, 0.72)";
+      ctx.lineWidth = state.discoveredStars.size === CONFIG.mainStars.length ? 2.5 : 2;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+    }
+  });
+
+  if (state.discoveredStars.size === CONFIG.mainStars.length) {
+    const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
+    const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
+    ctx.beginPath();
+    ctx.moveTo(pLeft.x, pLeft.y);
+    ctx.lineTo(pRight.x, pRight.y);
+    ctx.strokeStyle = "#e63946";
+    ctx.lineWidth = 6;
+    ctx.setLineDash([]);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < state.dec19UnlockedCount - 1; i++) {
+    const d1 = CONFIG.dec19Stars[i], d2 = CONFIG.dec19Stars[i + 1];
+    ctx.beginPath();
+    ctx.moveTo(d1.x * canvas.width, d1.y * canvas.height);
+    ctx.lineTo(d2.x * canvas.width, d2.y * canvas.height);
+    ctx.strokeStyle = "rgba(107, 232, 255, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, time) {
+  const pulse = Math.floor(Math.sin(time * 0.005 + x) * 1.5);
+  ctx.save();
+
+  if (isNextTarget) {
+    const ringSize = 13 + pulse * 2;
+    ctx.strokeStyle = isLocked19 ? "rgba(107, 232, 255, 0.75)" : "rgba(255, 212, 96, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(Math.round(x - ringSize), Math.round(y - ringSize), ringSize * 2, ringSize * 2);
+  }
+
+  const color = isLocked19 ? "#6be8ff" : (isDiscovered ? "#ffd460" : "#fff3b0");
+  const s = (isDiscovered || isNextTarget) ? 4 : 3;
+
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x - s), Math.round(y - s * 2), s * 2, s * 4);
+  ctx.fillRect(Math.round(x - s * 2), Math.round(y - s), s * 4, s * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+
+  ctx.font = "11px 'Pixelify Sans'";
+  ctx.textAlign = "center";
+  ctx.fillStyle = isLocked19 ? "#6be8ff" : (isDiscovered ? "#ffd460" : "#ffffff");
+  const label = isLocked19
+    ? (state.dec19Unlocked ? "19.12 ★" : "19.12 🔒")
+    : (isDiscovered ? "★" : "✨");
+  ctx.fillText(label, Math.round(x), Math.round(y + 19));
+
+  ctx.restore();
+}
+
+function updateAndRender(time) {
+  const dt = Math.min((time - state.lastFrameTime) / 1000, 0.05);
+  state.lastFrameTime = time;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  state.bgStars.forEach(st => {
+    st.phase += st.speed;
+    const alpha = 0.3 + Math.sin(st.phase) * 0.45;
+    ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
+    ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
+  });
+
+  drawConstellationLines();
+
+  for (let i = 0; i < state.unlockedCount; i++) {
+    const star = CONFIG.mainStars[i];
+    const pos = getMainStarScreenPos(star);
+    const isDiscovered = state.discoveredStars.has(star.id);
+    const isNextTarget = !isDiscovered && (i === state.unlockedCount - 1);
+    drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, time);
+  }
+
+  for (let i = 0; i < state.dec19UnlockedCount; i++) {
+    const star = CONFIG.dec19Stars[i];
+    const sx = star.x * canvas.width;
+    const sy = star.y * canvas.height;
+    const isVisited = state.dec19Visited.has(star.id);
+    const isNext19 = !isVisited && (i === state.dec19UnlockedCount - 1);
+    drawPixelStar(sx, sy, isVisited, isNext19, true, time);
+  }
+
+  const { promenadeY } = drawTokyoLandscape(time, dt);
+  updateAndDrawAirplane(dt, time);
+
+  const walkSpeed = 0.17;
+  const dx = state.mel.targetX - state.mel.x;
+
+  if (Math.abs(dx) > 0.004) {
+    state.mel.walking = true;
+    state.mel.sittingTogether = false;
+    state.mel.gazingStar = null;
+    state.mel.facing = dx > 0 ? 1 : -1;
+    state.mel.walkTimer += dt;
+    state.mel.x += Math.sign(dx) * Math.min(Math.abs(dx), walkSpeed * dt);
+  } else {
+    state.mel.x = state.mel.targetX;
+    if (state.mel.walking) {
+      state.mel.walking = false;
+      state.mel.walkTimer = 0;
+
+      if (state.mel.pendingZone) {
+        const zoneToTrigger = state.mel.pendingZone;
+        state.mel.pendingZone = null;
+        triggerZoneEffect(zoneToTrigger);
+      } else if (state.mel.pendingStar) {
+        const starToWatch = state.mel.pendingStar;
+        state.mel.pendingStar = null;
+        if (state.baran.active) {
+          pickNextCoupleBenchMode();
+          state.mel.sittingTogether = true;
+        }
+        state.mel.gazingStar = starToWatch;
+
+        const targetPos = starToWatch.category === "main"
+          ? getMainStarScreenPos(starToWatch)
+          : { x: starToWatch.x * canvas.width, y: starToWatch.y * canvas.height };
+
+        spawnStardust(targetPos.x, targetPos.y, state.mel.x * canvas.width, promenadeY - 36);
+
+        setTimeout(() => {
+          openStarModal(starToWatch);
+        }, 1650);
+      }
+    }
+  }
+
+  if (state.baran.active) {
+    const spacing = canvas.width < 500 ? 0.085 : 0.056;
+    const desiredOffset = state.mel.x > 0.74 ? -spacing : spacing;
+    state.baran.targetX = Math.max(0.10, Math.min(0.90, state.mel.x + desiredOffset));
+
+    const bdx = state.baran.targetX - state.baran.x;
+    const baranSpeed = Math.abs(bdx) > 0.25 ? 0.23 : walkSpeed;
+
+    if (Math.abs(bdx) > 0.005) {
+      state.baran.walking = true;
+      state.baran.facing = bdx > 0 ? 1 : -1;
+      state.baran.walkTimer += dt;
+      state.baran.x += Math.sign(bdx) * Math.min(Math.abs(bdx), baranSpeed * dt);
+    } else {
+      state.baran.x = state.baran.targetX;
+      state.baran.walking = false;
+      state.baran.facing = state.mel.walking
+        ? state.mel.facing
+        : (state.mel.x < state.baran.x ? -1 : 1);
+    }
+  }
+
+  updateAndDrawStardust(promenadeY);
+  updateAndDrawPropSparks(dt);
+
+  const charH = canvas.width < 500 ? 74 : 88;
+  const breathBob = !state.mel.walking && Math.floor(time / 550) % 2 === 0 ? 2 : 0;
+
+  const melDrawX = state.mel.x * canvas.width;
+  const melDrawY = promenadeY + 6 + breathBob;
+
+  const isSeatedPair = state.baran.active && state.mel.sittingTogether && !state.mel.walking && !state.baran.walking;
+
+  if (isSeatedPair) {
+    const baranDrawX = state.baran.x * canvas.width;
+    drawCoupleBenchFromSheet(melDrawX, baranDrawX, promenadeY + 6, charH * 0.92, state.coupleBenchMode, time);
+  } else {
+    const melStep = state.mel.walking && Math.floor(state.mel.walkTimer * 8) % 2 === 0;
+    const melBob = state.mel.walking && melStep ? -3 : 0;
+    drawSheetFrame(
+      melStep ? "melWalkA" : "melIdle",
+      melDrawX,
+      melDrawY + melBob,
+      charH,
+      state.mel.facing === -1
+    );
+
+    if (state.baran.active) {
+      const baranStep = state.baran.walking && Math.floor(state.baran.walkTimer * 8) % 2 === 0;
+      const baranBob = state.baran.walking && baranStep ? -3 : 0;
+      const baranDrawX = state.baran.x * canvas.width;
+      const baranDrawY = promenadeY + 6 + breathBob;
+
+      drawSheetFrame(
+        baranStep ? "baranWalkA" : "baranIdle",
+        baranDrawX,
+        baranDrawY + baranBob,
+        charH,
+        state.baran.facing === -1
+      );
+
+      if (!state.baran.walking && !state.mel.walking && Math.abs(state.mel.x - state.baran.x) < 0.22) {
+        const midX = ((state.mel.x + state.baran.x) / 2) * canvas.width;
+        const heartY = promenadeY - charH - 12 + Math.sin(time * 0.005) * 4;
+        ctx.fillStyle = "#ff5d8f";
+        ctx.font = "16px 'Pixelify Sans'";
+        ctx.textAlign = "center";
+        ctx.fillText("♥", Math.round(midX), Math.round(heartY));
+      }
+    }
+  }
+
+  updateAndDrawSpeechBubbles(dt);
+  requestAnimationFrame(updateAndRender);
+}
+requestAnimationFrame(updateAndRender);
+
+function spawnStardust(starX, starY, targetX, targetY) {
+  for (let i = 0; i < 28; i++) {
+    state.stardust.push({
+      x: starX + (Math.random() - 0.5) * 18,
+      y: starY + (Math.random() - 0.5) * 18,
+      vx: (targetX - starX) * 0.008 + (Math.random() - 0.5) * 0.6,
+      vy: 0.6 + Math.random() * 1.0,
+      size: Math.random() < 0.5 ? 3 : 4,
+      alpha: 1
+    });
+  }
+}
+
+function updateAndDrawStardust(maxY) {
+  for (let i = state.stardust.length - 1; i >= 0; i--) {
+    const p = state.stardust[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.alpha -= 0.01;
+    if (p.alpha <= 0 || p.y > maxY) { state.stardust.splice(i, 1); continue; }
+    ctx.fillStyle = `rgba(255, 212, 96, ${p.alpha})`;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  }
+}
+
+function triggerZoneEffect(zone) {
+  const list = CONFIG.interactions[zone.id];
+  if (!list) return;
+
+  const idx = state.interactionIndices[zone.id] % list.length;
+  const msg = list[idx];
+  state.interactionIndices[zone.id]++;
+
+  const colorMap = {
+    ramen: "#ef4444",
+    pokecenter: "#facc15",
+    vending: "#38bdf8",
+    gachapon: "#f472b6",
+    tower: "#ffd460"
+  };
+  const borderCol = colorMap[zone.id] || "#ffd460";
+
+  playInteractionSFX(zone.id);
+  showSpeechBubble(zone.anchorX, zone.anchorY, msg, borderCol);
+  spawnPropSparks(zone.anchorX, zone.anchorY + 14, borderCol, 14);
+
+  if (zone.id === "tower") {
+    state.towerGlowTimer = 2.4;
+  }
+}
+
+function queueBuildingInteraction(zone) {
+  const targetX = Math.max(0.10, Math.min(0.90, zone.walkTargetX));
+  state.mel.pendingStar = null;
+
+  if (Math.abs(state.mel.x - targetX) <= 0.018 && !state.mel.walking) {
+    state.mel.pendingZone = null;
+    triggerZoneEffect(zone);
+  } else {
+    state.mel.targetX = targetX;
+    state.mel.pendingZone = zone;
+  }
+}
+
+canvas.addEventListener("click", (e) => {
+  getAudioContext();
+
+  const rect = canvas.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+  const hitRadius = 26;
+
+  let closestTarget = null;
+  let minDist = hitRadius;
+
+  for (let i = 0; i < state.unlockedCount; i++) {
+    const star = CONFIG.mainStars[i];
+    const pos = getMainStarScreenPos(star);
+    const dist = Math.hypot(clickX - pos.x, clickY - pos.y);
+    if (dist <= minDist) {
+      minDist = dist;
+      closestTarget = {
+        star: { ...star, category: "main" },
+        targetX: Math.max(0.14, Math.min(0.84, pos.x / canvas.width))
+      };
+    }
+  }
+
+  for (let i = 0; i < state.dec19UnlockedCount; i++) {
+    const star = CONFIG.dec19Stars[i];
+    const sx = star.x * canvas.width;
+    const sy = star.y * canvas.height;
+    const dist = Math.hypot(clickX - sx, clickY - sy);
+    if (dist <= minDist) {
+      minDist = dist;
+      closestTarget = {
+        star: { ...star, category: "dec19" },
+        targetX: Math.min(0.82, star.x)
+      };
+    }
+  }
+
+  if (closestTarget) {
+    state.mel.targetX = closestTarget.targetX;
+    state.mel.pendingStar = closestTarget.star;
+    state.mel.pendingZone = null;
+    return;
+  }
+
+  for (const zone of state.interactiveZones) {
+    if (clickX >= zone.x && clickX <= zone.x + zone.w && clickY >= zone.y && clickY <= zone.y + zone.h) {
+      queueBuildingInteraction(zone);
+      return;
+    }
+  }
+
+  if (clickY > canvas.height * 0.62) {
+    state.mel.targetX = Math.max(0.12, Math.min(0.88, clickX / canvas.width));
+    state.mel.pendingStar = null;
+    state.mel.pendingZone = null;
+  }
+});
+
+const starModal = document.getElementById("starModal");
+const modalCard = document.getElementById("modalCard");
+const modalTitle = document.getElementById("modalTitle");
+const modalText = document.getElementById("modalText");
+const photoFrame = document.getElementById("photoFrame");
+const customContentArea = document.getElementById("customContentArea");
+const replayPixelBtn = document.getElementById("replayPixelBtn");
+
+function openStarModal(star) {
+  state.activeStarObj = star;
+  customContentArea.innerHTML = "";
+  modalTitle.textContent = star.title;
+  playInteractionSFX("star");
+
+  if (star.category === "main") {
+    modalCard.classList.remove("cyan-theme");
+    photoFrame.style.display = "block";
+    replayPixelBtn.style.display = "inline-block";
+    modalText.textContent = star.text;
+
+    state.discoveredStars.add(star.id);
+    localStorage.setItem(STORAGE_STARS_KEY, JSON.stringify([...state.discoveredStars]));
+
+    if (star.id === state.unlockedCount && state.unlockedCount < CONFIG.mainStars.length) {
+      state.unlockedCount++;
+    }
+    updateHUD();
+
+    playPixelReveal(star.photo, star.id);
+  } else {
+    modalCard.classList.add("cyan-theme");
+    photoFrame.style.display = "none";
+    replayPixelBtn.style.display = "none";
+
+    if (!state.dec19Unlocked) {
+      modalText.textContent = "Bu yıldız 19 Aralık 2026'da uçağım Tokyo'ya indiğinde parlayacak! Yan yana geldiğimizde kilidini açacağız.";
+      customContentArea.innerHTML = `
+        <div class="unlock-box">
+          <input type="password" id="secretCodeInput" class="unlock-input" placeholder="Gizli kod..." maxlength="8" />
+          <button class="btn" id="unlockSubmitBtn">Kilidi Aç</button>
+        </div>
+      `;
+      document.getElementById("unlockSubmitBtn").onclick = () => {
+        const val = document.getElementById("secretCodeInput").value.trim();
+        if (val === CONFIG.unlockCode) {
+          state.dec19Unlocked = true;
+          state.dec19UnlockedCount = 2;
+          state.dec19Visited.add("dec1");
+          localStorage.setItem(STORAGE_DEC19_KEY, "true");
+          localStorage.setItem(STORAGE_DEC19_COUNT_KEY, "2");
+          localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
+
+          starModal.classList.remove("open");
+          triggerAirplaneLanding();
+        } else {
+          alert("Henüz zamanı gelmedi veya kod yanlış ✨");
+        }
+      };
+    } else {
+      state.dec19Visited.add(star.id);
+      localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
+
+      const starIdx = CONFIG.dec19Stars.findIndex(s => s.id === star.id);
+      if (starIdx + 1 === state.dec19UnlockedCount && state.dec19UnlockedCount < CONFIG.dec19Stars.length) {
+        state.dec19UnlockedCount++;
+        localStorage.setItem(STORAGE_DEC19_COUNT_KEY, String(state.dec19UnlockedCount));
+      }
+      renderUnlockedDec19Content(star);
+    }
+  }
+
+  starModal.classList.add("open");
+}
+
+function renderUnlockedDec19Content(star) {
+  if (star.type === "gift") {
+    modalText.textContent = "Uçak indi ve artık Tokyo sahilinde yan yanayız! Bavulumda senin için özel bir şey var... Nerima'da açılacak.";
+    customContentArea.innerHTML = `
+      <div class="gift-silhouette">
+        <svg width="84" height="84" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="34" fill="#040814" stroke="#6be8ff" stroke-width="2" stroke-dasharray="4 3"/>
+          <polygon points="50,24 57,43 77,43 61,55 67,74 50,62 33,74 39,55 23,43 43,43" fill="#0a1633" stroke="#6be8ff" stroke-width="1.5"/>
+          <text x="50" y="55" text-anchor="middle" fill="#6be8ff" font-size="14" font-family="monospace">?</text>
+        </svg>
+      </div>
+    `;
+  } else if (star.type === "polaroid") {
+    modalText.textContent = "Bu çerçeve 19 Aralık'ta Tokyo'da çekeceğimiz ilk kavuşma fotoğrafımız için ayrıldı.";
+    customContentArea.innerHTML = `
+      <div style="background:#f8f9fa; padding:12px 12px 32px 12px; color:#111; text-align:center; margin-bottom:12px;">
+        <div style="background:#151d38; height:170px; display:flex; align-items:center; justify-content:center; color:#6be8ff; font-size:14px;">
+          [ 19.12.2026 — TOKYO ]
+        </div>
+        <div style="margin-top:10px; font-weight:700; font-size:13px;">Kavuşma Anı ♥</div>
+      </div>
+    `;
+  } else if (star.type === "coupons") {
+    modalText.textContent = "Tokyo gezimiz boyunca istediğin zaman kullanabileceğin 3 özel hak (kullanmak için üzerine dokun):";
+    const listHtml = CONFIG.coupons.map(c => {
+      const isUsed = state.usedCoupons.has(c.id);
+      return `
+        <div class="coupon-item ${isUsed ? "used" : ""}" data-cid="${c.id}">
+          <h4>${isUsed ? "✓ KULLANILDI — " : "🎟️ "}${c.title}</h4>
+          <p style="font-size:13px; color:#cfe8ff;">${c.desc}</p>
+        </div>
+      `;
+    }).join("");
+    customContentArea.innerHTML = `<div class="coupon-list">${listHtml}</div>`;
+
+    customContentArea.querySelectorAll(".coupon-item").forEach(el => {
+      el.onclick = () => {
+        const cid = el.getAttribute("data-cid");
+        if (state.usedCoupons.has(cid)) state.usedCoupons.delete(cid);
+        else state.usedCoupons.add(cid);
+        localStorage.setItem(STORAGE_COUPONS_KEY, JSON.stringify([...state.usedCoupons]));
+        renderUnlockedDec19Content(star);
+      };
+    });
+  }
+}
+
+function playPixelReveal(photoSrc, starId) {
+  const rCanvas = document.getElementById("revealCanvas");
+  const rCtx = rCanvas.getContext("2d");
+  const w = rCanvas.width, h = rCanvas.height;
+
+  const sourceCanvas = document.createElement("canvas");
+  sourceCanvas.width = w;
+  sourceCanvas.height = h;
+  const sCtx = sourceCanvas.getContext("2d");
+
+  const runSteps = () => {
+    const steps = [12, 20, 36, 64, 120, w];
+    let idx = 0;
+
+    function nextStep() {
+      const cols = steps[idx];
+      const rows = Math.round(cols * (h / w));
+      const temp = document.createElement("canvas");
+      temp.width = cols;
+      temp.height = rows;
+      const tCtx = temp.getContext("2d");
+      tCtx.drawImage(sourceCanvas, 0, 0, cols, rows);
+
+      rCtx.imageSmoothingEnabled = (cols === w);
+      rCtx.clearRect(0, 0, w, h);
+      rCtx.drawImage(temp, 0, 0, cols, rows, 0, 0, w, h);
+
+      idx++;
+      if (idx < steps.length) setTimeout(nextStep, 260);
+    }
+    nextStep();
+  };
+
+  if (photoSrc) {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => { sCtx.drawImage(img, 0, 0, w, h); runSteps(); };
+    img.onerror = () => drawPlaceholderCard(sCtx, w, h, starId, runSteps);
+    img.src = photoSrc;
+  } else {
+    drawPlaceholderCard(sCtx, w, h, starId, runSteps);
+  }
+}
+
+function drawPlaceholderCard(sCtx, w, h, starId, callback) {
+  const grad = sCtx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, "#1a2a5e");
+  grad.addColorStop(1, "#0b122b");
+  sCtx.fillStyle = grad;
+  sCtx.fillRect(0, 0, w, h);
+
+  sCtx.strokeStyle = "#ffd460";
+  sCtx.lineWidth = 4;
+  sCtx.strokeRect(14, 14, w - 28, h - 28);
+
+  sCtx.fillStyle = "#ffd460";
+  sCtx.font = "bold 22px monospace";
+  sCtx.textAlign = "center";
+  sCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 12);
+  sCtx.fillStyle = "#dbe6ff";
+  sCtx.font = "14px monospace";
+  sCtx.fillText("Fotoğraf eklendiğinde burada", w / 2, h / 2 + 18);
+  sCtx.fillText("pixel-art animasyonuyla açılacak", w / 2, h / 2 + 38);
+  callback();
+}
+
+replayPixelBtn.onclick = () => {
+  if (state.activeStarObj && state.activeStarObj.category === "main") {
+    playPixelReveal(state.activeStarObj.photo, state.activeStarObj.id);
+  }
+};
+
+document.getElementById("closeModalBtn").onclick = () => starModal.classList.remove("open");
+document.getElementById("okModalBtn").onclick = () => starModal.classList.remove("open");
+
+document.getElementById("resetTestBtn").onclick = () => {
+  localStorage.removeItem(STORAGE_STARS_KEY);
+  localStorage.removeItem(STORAGE_DEC19_KEY);
+  localStorage.removeItem(STORAGE_DEC19_COUNT_KEY);
+  localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
+  localStorage.removeItem(STORAGE_COUPONS_KEY);
+  location.reload();
+};
+
+function updateHUD() {
+  const total = CONFIG.mainStars.length;
+  document.getElementById("starCounter").textContent = `★ ${state.discoveredStars.size} / ${total}`;
+  if (state.discoveredStars.size === total) {
+    document.getElementById("constellationBanner").style.display = "block";
+    document.getElementById("hintBar").textContent = "Hasır Şapka tamamlandı! Sağ üstteki 19.12 yıldızına da göz at ✨";
+  }
+}
+updateHUD();
+
+const musicToggleBtn = document.getElementById("musicToggleBtn");
+const bgMusic = document.getElementById("bgMusic");
+
+function startFallbackSynth() {
+  const ctx = getAudioContext();
+  const notes = [523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 783.99];
+  let step = 0;
+  state.synthTimer = setInterval(() => {
+    if (!state.musicPlaying) return;
+    playTone(ctx, notes[step % notes.length], ctx.currentTime, 0.55, "triangle", 0.04);
+    step++;
+  }, 620);
+}
+
+function stopSynth() {
+  if (state.synthTimer) { clearInterval(state.synthTimer); state.synthTimer = null; }
+}
+
+musicToggleBtn.onclick = () => {
+  state.musicPlaying = !state.musicPlaying;
+  musicToggleBtn.textContent = state.musicPlaying ? "♪ AÇIK" : "♪ MÜZİK";
+  if (state.musicPlaying) {
+    bgMusic.play().catch(() => startFallbackSynth());
+  } else {
+    bgMusic.pause();
+    stopSynth();
+  }
+};
+</script>
+</body>
+</html>
