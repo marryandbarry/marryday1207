@@ -275,6 +275,40 @@
       justify-content: center;
       background: radial-gradient(circle, rgba(107, 232, 255, 0.22) 0%, transparent 70%);
     }
+
+    .polaroid-card {
+      background: #f8f9fa;
+      padding: 12px 12px 24px 12px;
+      color: #111;
+      text-align: center;
+      margin-bottom: 12px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .polaroid-slot {
+      background: #151d38;
+      height: 185px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6be8ff;
+      font-size: 14px;
+      overflow: hidden;
+    }
+
+    .polaroid-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
   </style>
 </head>
 <body>
@@ -318,6 +352,7 @@
     </div>
   </div>
 
+  <input type="file" id="reunionPhotoInput" accept="image/*" style="display:none;" />
   <audio id="bgMusic" loop preload="none" src="music.mp3"></audio>
 
 <script>
@@ -334,17 +369,17 @@ const CONFIG = {
   },
 
   mainStars: [
-    { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
-    { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "", text: "Buraya 2. anı notu gelecek." },
-    { id: 3,  hx:  0.00, hy:  0.38, title: "3. Yıldız — Ufuk Çizgisi", photo: "", text: "Buraya 3. anı notu gelecek." },
-    { id: 4,  hx:  0.52, hy:  0.32, title: "4. Yıldız — Gülüşün", photo: "", text: "Buraya 4. anı notu gelecek." },
-    { id: 5,  hx:  1.00, hy:  0.14, title: "5. Yıldız — Doğu Rüzgarı", photo: "", text: "Buraya 5. anı notu gelecek." },
-    { id: 6,  hx: -0.54, hy: -0.05, title: "6. Yıldız — Kırmızı Şerit", photo: "", text: "Buraya 6. anı notu gelecek." },
-    { id: 7,  hx: -0.44, hy: -0.44, title: "7. Yıldız — Bulutlara Doğru", photo: "", text: "Buraya 7. anı notu gelecek." },
-    { id: 8,  hx: -0.18, hy: -0.76, title: "8. Yıldız — Zirveye Yakın", photo: "", text: "Buraya 8. anı notu gelecek." },
-    { id: 9,  hx:  0.18, hy: -0.76, title: "9. Yıldız — Kutup Yıldızım", photo: "", text: "Buraya 9. anı notu gelecek." },
-    { id: 10, hx:  0.44, hy: -0.44, title: "10. Yıldız — Tokyo Geceleri", photo: "", text: "Buraya 10. anı notu gelecek." },
-    { id: 11, hx:  0.54, hy: -0.05, title: "11. Yıldız — Tokyo Rotası", photo: "", text: "Hasır şapka tamamlandı! 19 Aralık'ta Tokyo'da görüşmek üzere..." }
+    { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.jpg", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
+    { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "2.jpg", text: "Buraya 2. anı notu gelecek." },
+    { id: 3,  hx:  0.00, hy:  0.38, title: "3. Yıldız — Ufuk Çizgisi", photo: "3.jpg", text: "Buraya 3. anı notu gelecek." },
+    { id: 4,  hx:  0.52, hy:  0.32, title: "4. Yıldız — Gülüşün", photo: "4.jpg", text: "Buraya 4. anı notu gelecek." },
+    { id: 5,  hx:  1.00, hy:  0.14, title: "5. Yıldız — Doğu Rüzgarı", photo: "5.jpg", text: "Buraya 5. anı notu gelecek." },
+    { id: 6,  hx: -0.54, hy: -0.05, title: "6. Yıldız — Kırmızı Şerit", photo: "6.jpg", text: "Buraya 6. anı notu gelecek." },
+    { id: 7,  hx: -0.44, hy: -0.44, title: "7. Yıldız — Bulutlara Doğru", photo: "7.jpg", text: "Buraya 7. anı notu gelecek." },
+    { id: 8,  hx: -0.18, hy: -0.76, title: "8. Yıldız — Zirveye Yakın", photo: "8.jpg", text: "Buraya 8. anı notu gelecek." },
+    { id: 9,  hx:  0.18, hy: -0.76, title: "9. Yıldız — Kutup Yıldızım", photo: "9.jpg", text: "Buraya 9. anı notu gelecek." },
+    { id: 10, hx:  0.44, hy: -0.44, title: "10. Yıldız — Tokyo Geceleri", photo: "10.jpg", text: "Buraya 10. anı notu gelecek." },
+    { id: 11, hx:  0.54, hy: -0.05, title: "11. Yıldız — Tokyo Rotası", photo: "11.jpg", text: "Hasır şapka tamamlandı! 19 Aralık'ta Tokyo'da görüşmek üzere..." }
   ],
 
   dec19Stars: [
@@ -361,10 +396,10 @@ const CONFIG = {
 
   interactions: {
     ramen: [
-      "いらっしゃいませ！ (Hoş geldin!)",
-      "おいしいラーメン！ (Nefis ramen!)",
-      "いただきます！ (Afiyet olsun!)",
-      "あったかいスープ〜 (Sıcacık çorba~)"
+      "いらっしゃいませ!",
+      "おいしいラーメン！",
+      "いただきます！",
+      "あったかいスープ〜"
     ],
     pokecenter: [
       "Pika pika! ⚡",
@@ -543,11 +578,12 @@ function playInteractionSFX(zoneId) {
   } catch (_) {}
 }
 
-const STORAGE_STARS_KEY = "mel_bday_stars_v11";
-const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v9";
-const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v9";
-const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v9";
-const STORAGE_COUPONS_KEY = "mel_used_coupons_v9";
+const STORAGE_STARS_KEY = "mel_bday_stars_v12";
+const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v10";
+const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v10";
+const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v10";
+const STORAGE_COUPONS_KEY = "mel_used_coupons_v10";
+const STORAGE_REUNION_PHOTO_KEY = "mel_dec19_reunion_photo_v1";
 
 const discoveredArr = JSON.parse(localStorage.getItem(STORAGE_STARS_KEY) || "[]");
 const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
@@ -563,6 +599,7 @@ const state = {
   dec19UnlockedCount: savedDec19Unlocked ? Math.max(2, savedDec19Count) : 1,
   dec19Visited: new Set(savedDec19Visited),
   usedCoupons: new Set(JSON.parse(localStorage.getItem(STORAGE_COUPONS_KEY) || "[]")),
+  reunionPhotoDataUrl: localStorage.getItem(STORAGE_REUNION_PHOTO_KEY) || "",
   coupleBenchMode: "gaze",
   coupleBenchModeIndex: 0,
   mel: {
@@ -980,24 +1017,32 @@ function drawTokyoLandscape(time, dt) {
   return { promenadeY, horizonY };
 }
 
+// Uçak artık denize düşmüyor; gökyüzünden şehrin üzerine süzülüp yaklaşıyor
 function triggerAirplaneLanding() {
   const horizonY = canvas.height * 0.62;
   playInteractionSFX("airplane");
   state.airplane = {
-    progress: 0, startX: canvas.width * 0.96, startY: canvas.height * 0.11,
-    endX: canvas.width * 0.62, endY: horizonY - 4, trail: []
+    progress: 0,
+    startX: canvas.width * 0.98,
+    startY: canvas.height * 0.14,
+    ctrlX: canvas.width * 0.78,
+    ctrlY: horizonY - 95,
+    endX: canvas.width * 0.66,
+    endY: horizonY - 46,
+    trail: []
   };
 }
 
 function updateAndDrawAirplane(dt, time) {
   if (!state.airplane) return;
   const ap = state.airplane;
-  ap.progress += dt * 0.34;
+  ap.progress += dt * 0.28;
   const t = Math.min(1, ap.progress);
-  const ease = 1 - Math.pow(1 - t, 1.5);
-  const x = ap.startX + (ap.endX - ap.startX) * t;
-  const y = ap.startY + (ap.endY - ap.startY) * ease;
-  const scale = 1.25 - 0.75 * t;
+  const inv = 1 - t;
+
+  const x = inv * inv * ap.startX + 2 * inv * t * ap.ctrlX + t * t * ap.endX;
+  const y = inv * inv * ap.startY + 2 * inv * t * ap.ctrlY + t * t * ap.endY;
+  const scale = 1.25 - 0.55 * t;
 
   if (Math.random() < 0.75) {
     ap.trail.push({ x: x + 12 * scale, y: y - 2 * scale, alpha: 0.75 });
@@ -1013,6 +1058,7 @@ function updateAndDrawAirplane(dt, time) {
 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(-0.08 * (1 - t));
   ctx.scale(scale, scale);
   ctx.fillStyle = "#e11d48";
   ctx.fillRect(10, -10, 5, 7);
@@ -1031,7 +1077,7 @@ function updateAndDrawAirplane(dt, time) {
 
   if (t >= 1) {
     spawnPropSparks(ap.endX, ap.endY, "#6be8ff", 18);
-    showSpeechBubble(ap.endX, ap.endY - 14, "Haneda'ya iniş yapıldı! ✈️", "#6be8ff");
+    showSpeechBubble(ap.endX, ap.endY - 14, "Haneda yaklaşması tamam! ✈️", "#6be8ff");
     state.airplane = null;
     state.baran.active = true;
     state.baran.x = 1.08;
@@ -1488,6 +1534,27 @@ const modalText = document.getElementById("modalText");
 const photoFrame = document.getElementById("photoFrame");
 const customContentArea = document.getElementById("customContentArea");
 const replayPixelBtn = document.getElementById("replayPixelBtn");
+const reunionPhotoInput = document.getElementById("reunionPhotoInput");
+
+reunionPhotoInput.addEventListener("change", (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.reunionPhotoDataUrl = String(reader.result || "");
+    try {
+      localStorage.setItem(STORAGE_REUNION_PHOTO_KEY, state.reunionPhotoDataUrl);
+    } catch (_) {
+      alert("Fotoğraf boyutu tarayıcı hafızası için biraz büyük oldu, yine de bu oturumda görünecek.");
+    }
+    if (state.activeStarObj && state.activeStarObj.type === "polaroid") {
+      renderUnlockedDec19Content(state.activeStarObj);
+    }
+  };
+  reader.readAsDataURL(file);
+  e.target.value = "";
+});
 
 function openStarModal(star) {
   state.activeStarObj = star;
@@ -1516,7 +1583,7 @@ function openStarModal(star) {
     replayPixelBtn.style.display = "none";
 
     if (!state.dec19Unlocked) {
-      modalText.textContent = "Bu yıldız 19 Aralık 2026'da uçağım Tokyo'ya indiğinde parlayacak! Yan yana geldiğimizde kilidini açacağız.";
+      modalText.textContent = "Bu yıldız 19 Aralık 2026'da Tokyo'da kavuştuğumuzda açılacak! Gizli kodu girerek test edebilirsin.";
       customContentArea.innerHTML = `
         <div class="unlock-box">
           <input type="password" id="secretCodeInput" class="unlock-input" placeholder="Gizli kod..." maxlength="8" />
@@ -1536,7 +1603,7 @@ function openStarModal(star) {
           starModal.classList.remove("open");
           triggerAirplaneLanding();
         } else {
-          alert("Henüz zamanı gelmedi veya kod yanlış ✨");
+          alert("Kod yanlış ✨");
         }
       };
     } else {
@@ -1557,7 +1624,7 @@ function openStarModal(star) {
 
 function renderUnlockedDec19Content(star) {
   if (star.type === "gift") {
-    modalText.textContent = "Uçak indi ve artık Tokyo sahilinde yan yanayız! Bavulumda senin için özel bir şey var... Nerima'da açılacak.";
+    modalText.textContent = "Artık Tokyo'dayız! Bavulumdaki özel sürpriz Nerima'da açılacak.";
     customContentArea.innerHTML = `
       <div class="gift-silhouette">
         <svg width="84" height="84" viewBox="0 0 100 100">
@@ -1568,15 +1635,31 @@ function renderUnlockedDec19Content(star) {
       </div>
     `;
   } else if (star.type === "polaroid") {
-    modalText.textContent = "Bu çerçeve 19 Aralık'ta Tokyo'da çekeceğimiz ilk kavuşma fotoğrafımız için ayrıldı.";
+    modalText.textContent = "Tokyo'da ilk buluştuğumuz gün çektiğimiz fotoğrafı buradan yükleyip çerçeveye yerleştirebilirsin.";
+    const imgHtml = state.reunionPhotoDataUrl
+      ? `<img src="${state.reunionPhotoDataUrl}" alt="Tokyo Kavuşma Fotoğrafı" />`
+      : `<span>[ 19.12.2026 — İLK BULUŞMA FOTOĞRAFI ]</span>`;
+
     customContentArea.innerHTML = `
-      <div style="background:#f8f9fa; padding:12px 12px 32px 12px; color:#111; text-align:center; margin-bottom:12px;">
-        <div style="background:#151d38; height:170px; display:flex; align-items:center; justify-content:center; color:#6be8ff; font-size:14px;">
-          [ 19.12.2026 — TOKYO ]
-        </div>
-        <div style="margin-top:10px; font-weight:700; font-size:13px;">Kavuşma Anı ♥</div>
+      <div class="polaroid-card">
+        <div class="polaroid-slot">${imgHtml}</div>
+        <div style="margin-top:10px; font-weight:700; font-size:13px;">Tokyo Kavuşma Anı ♥</div>
+      </div>
+      <div class="upload-row">
+        <button class="btn" id="pickReunionPhotoBtn">${state.reunionPhotoDataUrl ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle"}</button>
+        ${state.reunionPhotoDataUrl ? `<button class="btn" id="clearReunionPhotoBtn">Kaldır</button>` : ""}
       </div>
     `;
+
+    document.getElementById("pickReunionPhotoBtn").onclick = () => reunionPhotoInput.click();
+    const clearBtn = document.getElementById("clearReunionPhotoBtn");
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        state.reunionPhotoDataUrl = "";
+        localStorage.removeItem(STORAGE_REUNION_PHOTO_KEY);
+        renderUnlockedDec19Content(star);
+      };
+    }
   } else if (star.type === "coupons") {
     modalText.textContent = "Tokyo gezimiz boyunca istediğin zaman kullanabileceğin 3 özel hak (kullanmak için üzerine dokun):";
     const listHtml = CONFIG.coupons.map(c => {
@@ -1683,6 +1766,7 @@ document.getElementById("resetTestBtn").onclick = () => {
   localStorage.removeItem(STORAGE_DEC19_COUNT_KEY);
   localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
   localStorage.removeItem(STORAGE_COUPONS_KEY);
+  localStorage.removeItem(STORAGE_REUNION_PHOTO_KEY);
   location.reload();
 };
 
