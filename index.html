@@ -358,6 +358,44 @@
 <script>
 const CONFIG = {
   unlockCode: "1912",
+  spriteSources: [
+    "sprites.png",
+    "sprites.jpg",
+    "sprites.jpeg",
+    "sprites.jfif"
+  ],
+
+  /* Yeni oluşturulan sprite sayfasının 5 satırlık ızgarasına milimetrik hizalı kesim alanları */
+  spriteRects: {
+    // 1. Satır: Mel Duruş (Ön, Arka, Sağ, Sol)
+    melIdleFront:   { rx: 0.056, ry: 0.035, rw: 0.094, rh: 0.140 },
+    melIdleBack:    { rx: 0.186, ry: 0.035, rw: 0.094, rh: 0.140 },
+    melIdleRight:   { rx: 0.320, ry: 0.035, rw: 0.092, rh: 0.140 },
+    melIdleLeft:    { rx: 0.454, ry: 0.035, rw: 0.092, rh: 0.140 },
+
+    // 2. Satır: Mel Yürüme (Sol A, Sağ A, Sağ B, Sol B)
+    melWalkLeftA:   { rx: 0.056, ry: 0.188, rw: 0.094, rh: 0.139 },
+    melWalkRightA:  { rx: 0.186, ry: 0.188, rw: 0.094, rh: 0.139 },
+    melWalkRightB:  { rx: 0.320, ry: 0.188, rw: 0.094, rh: 0.139 },
+    melWalkLeftB:   { rx: 0.454, ry: 0.188, rw: 0.094, rh: 0.139 },
+
+    // 3. Satır: Baran Duruş (Ön, Arka, Sağ, Sol)
+    baranIdleFront: { rx: 0.056, ry: 0.343, rw: 0.094, rh: 0.139 },
+    baranIdleBack:  { rx: 0.186, ry: 0.343, rw: 0.094, rh: 0.139 },
+    baranIdleRight: { rx: 0.320, ry: 0.343, rw: 0.092, rh: 0.139 },
+    baranIdleLeft:  { rx: 0.454, ry: 0.343, rw: 0.092, rh: 0.139 },
+
+    // 4. Satır: Baran Yürüme (Sol A, Sağ A, Sağ B, Sol B)
+    baranWalkLeftA:  { rx: 0.056, ry: 0.508, rw: 0.096, rh: 0.140 },
+    baranWalkRightA: { rx: 0.184, ry: 0.508, rw: 0.094, rh: 0.140 },
+    baranWalkRightB: { rx: 0.320, ry: 0.508, rw: 0.094, rh: 0.140 },
+    baranWalkLeftB:  { rx: 0.454, ry: 0.508, rw: 0.098, rh: 0.140 },
+
+    // 5. Satır: Bankta Yan Yana Oturuş (1: Bakışma, 2: Öpüşme, 3: Omza Yaslanma)
+    benchGaze:      { rx: 0.050, ry: 0.662, rw: 0.242, rh: 0.162 },
+    benchKiss:      { rx: 0.356, ry: 0.662, rw: 0.242, rh: 0.162 },
+    benchSmile:     { rx: 0.662, ry: 0.662, rw: 0.242, rh: 0.162 }
+  },
 
   mainStars: [
     { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.jpg", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
@@ -420,607 +458,195 @@ const CONFIG = {
 };
 
 /* ============================================================================
-   SIFIR TAŞMALI, KESKİN 4 KARELİ PIXEL-ART SPRITE & ANİMASYON MOTORU
+   DAMA ARKA PLAN TEMİZLEYİCİ & SPRITE ÇİZİM MOTORU
    ============================================================================ */
-const SPRITE_BANK = {};
+let transparentSpriteCanvas = null;
 
-function bakePixelSprite(rows, palette) {
-  const h = rows.length;
-  const w = rows[0].length;
+function buildTransparentSpriteCanvas(img) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
   const off = document.createElement("canvas");
   off.width = w;
   off.height = h;
-  const octx = off.getContext("2d");
-  octx.imageSmoothingEnabled = false;
+  const octx = off.getContext("2d", { willReadFrequently: true });
+  octx.drawImage(img, 0, 0);
 
+  const imgData = octx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+
+  /* Nötr gri-beyaz dama karelerini tespit eder; renkli kıyafet/eteğe dokunmaz */
+  const isCheckerPixel = (idx) => {
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    return (max - min) <= 14 && min >= 180;
+  };
+
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+
+  const pushIfBg = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const pos = y * w + x;
+    if (visited[pos]) return;
+    if (isCheckerPixel(pos * 4)) {
+      visited[pos] = 1;
+      queue[tail++] = pos;
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    pushIfBg(x, 0);
+    pushIfBg(x, h - 1);
+  }
   for (let y = 0; y < h; y++) {
-    const row = rows[y];
-    for (let x = 0; x < w; x++) {
-      const ch = row[x];
-      if (ch === "." || !palette[ch]) continue;
-      octx.fillStyle = palette[ch];
-      octx.fillRect(x, y, 1, 1);
+    pushIfBg(0, y);
+    pushIfBg(w - 1, y);
+  }
+
+  while (head < tail) {
+    const pos = queue[head++];
+    data[pos * 4 + 3] = 0;
+    const x = pos % w;
+    const y = (pos - x) / w;
+    pushIfBg(x + 1, y);
+    pushIfBg(x - 1, y);
+    pushIfBg(x, y + 1);
+    pushIfBg(x, y - 1);
+  }
+
+  /* Bacak araları ve bank tahtaları arasındaki kapalı dama ceplerini temizle */
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const pos = y * w + x;
+      if (visited[pos] || !isCheckerPixel(pos * 4)) continue;
+      const cluster = [pos];
+      visited[pos] = 1;
+      let ptr = 0;
+      while (ptr < cluster.length) {
+        const cur = cluster[ptr++];
+        const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
+        for (const n of neighbors) {
+          if (n >= 0 && n < w * h && !visited[n] && isCheckerPixel(n * 4)) {
+            visited[n] = 1;
+            cluster.push(n);
+          }
+        }
+      }
+      if (cluster.length >= 20) {
+        for (const p of cluster) data[p * 4 + 3] = 0;
+      }
     }
   }
-  return off;
+
+  octx.putImageData(imgData, 0, 0);
+  transparentSpriteCanvas = off;
 }
 
-(function initCrispPixelSprites() {
-  const MEL_PAL = {
-    O: "#170b14", // koyu dış hat
-    H: "#5e1526", // bordo saç gölge
-    h: "#8f223b", // bordo saç ana
-    l: "#bd3856", // saç parlama
-    S: "#f7cbb7", // ten
-    s: "#dfa790", // ten gölge
-    E: "#181326", // göz
-    b: "#f2859b", // yanak
-    R: "#dc2638", // kırmızı ceket
-    r: "#9b1523", // ceket gölge
-    W: "#f8fafc", // beyaz iç bluz
-    K: "#334155", // koyu gri etek
-    k: "#1e293b", // etek pile gölge
-    B: "#18181b", // koyu bot
-    g: "#52525b"  // bot parlama
-  };
-
-  const BARAN_PAL = {
-    O: "#141118", // koyu dış hat
-    H: "#2e1a10", // koyu kahve saç/sakal
-    h: "#4e2f1e", // saç parlama
-    S: "#ecc0a8", // ten
-    s: "#cfa086", // ten gölge
-    E: "#18151c", // göz
-    J: "#58603f", // haki ceket
-    j: "#3d442b", // ceket gölge
-    T: "#1e293b", // koyu tişört
-    P: "#3c3e2c", // haki/kahve pantolon
-    p: "#25271a", // pantolon arka bacak gölge
-    B: "#1d1613", // kahve bot
-    g: "#544237"  // bot parlama
-  };
-
-  /* MEL — Ön Duruş (Idle 0 & Idle 1 Nefes) — 24x36 */
-  const melIdle0 = [
-    "........................",
-    "........................",
-    ".......OOOOOOOOOO.......",
-    "......OOhhhhhhhhOO......",
-    ".....OhhllllllllhhO.....",
-    "....OhhllhhhhhhllhhO....",
-    "....OhhlSSSSSSSSlhhO....",
-    "...OhhhlSSSSSSSSlhhhO...",
-    "...OhhhSEESSSSSEEshhO...",
-    "...OhhhSbSSSSSSbSshhO...",
-    "...OhhhhSSSSSSSShhhhO...",
-    "...OhhhhhSssssShhhhhO...",
-    "...OhhhOORRRRRROOhhhO...",
-    "...OhhORRrWWWWWrROhhO...",
-    "...OhhORrWWWWWWWrROhO...",
-    "...OhhORrWWWWWWWrROhO...",
-    "...OhhOSRrWWWWWWrSOhO...",
-    "....OhOSRrWWWWWrRSOh....",
-    "....OhOSSOkkkkkOSSO.....",
-    ".....O.OOKkKkKkKOO......",
-    ".......OKkKkKkKkKO......",
-    ".......OKkKkKkKkKO......",
-    ".......OOOOOOOOOOO......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OBBO.OBBO.......",
-    "........OgBO.OBgO.......",
-    "........OBBO.OBBO.......",
-    ".......OOBBO.OBBOO......",
-    ".......OOOOO.OOOOO......",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  const melIdle1 = [
-    "........................",
-    "........................",
-    "........................",
-    ".......OOOOOOOOOO.......",
-    "......OOhhhhhhhhOO......",
-    ".....OhhllllllllhhO.....",
-    "....OhhllhhhhhhllhhO....",
-    "....OhhlSSSSSSSSlhhO....",
-    "...OhhhlSSSSSSSSlhhhO...",
-    "...OhhhSEESSSSSEEshhO...",
-    "...OhhhSbSSSSSSbSshhO...",
-    "...OhhhhSSSSSSSShhhhO...",
-    "...OhhhhhSssssShhhhhO...",
-    "...OhhhOORRRRRROOhhhO...",
-    "...OhhORRrWWWWWrROhhO...",
-    "...OhhORrWWWWWWWrROhO...",
-    "...OhhOSRrWWWWWWrSOhO...",
-    "....OhOSRrWWWWWrRSOh....",
-    "....OhOSSOkkkkkOSSO.....",
-    ".....O.OOKkKkKkKOO......",
-    ".......OKkKkKkKkKO......",
-    ".......OKkKkKkKkKO......",
-    ".......OOOOOOOOOOO......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OSSO.OSSO.......",
-    "........OBBO.OBBO.......",
-    "........OgBO.OBgO.......",
-    "........OBBO.OBBO.......",
-    ".......OOBBO.OBBOO......",
-    ".......OOOOO.OOOOO......",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  /* MEL — 4 Kareli Yan Yürüyüş Döngüsü (Sola dönük; sağa yürürken aynalanır) — 24x36 */
-  const melWalk0 = [
-    "........................",
-    ".......OOOOOOOOO........",
-    "......OOhhhhhhhOO.......",
-    ".....OhhllllllhhhO......",
-    "....OhhlSSSSSSlhhhO.....",
-    "....OhhSEESSSSShhhO.....",
-    "....OhhSbSSSSSShhhhO....",
-    "....OhhhSSSSSShhhhhO....",
-    ".....OhhhSsssOhhhhhO....",
-    "......OOORRRROhhhhhO....",
-    ".....OOWWRRRRrOhhhhO....",
-    ".....OOWWRRRRrOOOhh.....",
-    ".....OOWWRRrrSSSO.......",
-    "......OORRRRrSSSO.......",
-    ".......OkkkkkOSSO.......",
-    "......OKkKkKkKOO........",
-    ".....OKkKkKkKkKO........",
-    ".....OKkKkKkKkKO........",
-    ".....OOOOOOOOOOO........",
-    "......OSSO...OSSO.......",
-    ".....OSSO.....OSSO......",
-    "....OSSO.......OSSO.....",
-    "....OSSO........OSSO....",
-    "....OBBO........OBBO....",
-    "...OOBgO........OgBOO...",
-    "...OBBBO........OBBBO...",
-    "...OOOOO........OOOOO...",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  const melWalk1 = [
-    "........................",
-    "........................",
-    ".......OOOOOOOOO........",
-    "......OOhhhhhhhOO.......",
-    ".....OhhllllllhhhO......",
-    "....OhhlSSSSSSlhhhO.....",
-    "....OhhSEESSSSShhhO.....",
-    "....OhhSbSSSSSShhhhO....",
-    "....OhhhSSSSSShhhhhO....",
-    ".....OhhhSsssOhhhhhO....",
-    "......OOORRRROhhhhhO....",
-    "......OOWRRRROhhhhO.....",
-    "......OOWRRRrSSOO.......",
-    "......OORRRRrSSO........",
-    ".......OkkkkkSSO........",
-    "......OKkKkKkKOO........",
-    "......OKkKkKkKkO........",
-    "......OKkKkKkKkO........",
-    "......OOOOOOOOOO........",
-    "........OSSSSO..........",
-    "........OSSSSO..........",
-    "........OSSSSO..........",
-    "........OSSSSO..........",
-    "........OBBBBO..........",
-    ".......OOBggBO..........",
-    ".......OBBBBBO..........",
-    ".......OOOOOOO..........",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  const melWalk2 = [
-    "........................",
-    ".......OOOOOOOOO........",
-    "......OOhhhhhhhOO.......",
-    ".....OhhllllllhhhO......",
-    "....OhhlSSSSSSlhhhO.....",
-    "....OhhSEESSSSShhhO.....",
-    "....OhhSbSSSSSShhhhO....",
-    "....OhhhSSSSSShhhhhO....",
-    ".....OhhhSsssOhhhhhO....",
-    "......OOORRRROhhhhhO....",
-    "......OOWRRRROhhhhhO....",
-    "......OOWRRRRrOOOhh.....",
-    "......OORRRRRrSSO.......",
-    "......OORRRRRrSSO.......",
-    ".......OkkkkkOSSO.......",
-    "......OKkKkKkKOO........",
-    ".....OKkKkKkKkKO........",
-    ".....OKkKkKkKkKO........",
-    ".....OOOOOOOOOOO........",
-    ".......OSSO..OSSO.......",
-    "......OSSO....OSSO......",
-    ".....OSSO......OSSO.....",
-    "....OSSO........OSSO....",
-    "....OBBO........OBBO....",
-    "...OOBgO........OgBOO...",
-    "...OBBBO........OBBBO...",
-    "...OOOOO........OOOOO...",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  /* BARAN — Ön Duruş (Idle 0 & Idle 1 Nefes) — 24x36 */
-  const baranIdle0 = [
-    "........................",
-    ".......OOOOOOOOOO.......",
-    "......OOHhhhhhhhOO......",
-    ".....OHhHHHHHHHHhHO.....",
-    ".....OHHSSSSSSSSSHO.....",
-    ".....OHSSSSSSSSSSHO.....",
-    ".....OHSEESSSSEESHO.....",
-    ".....OHSSSSSSSSSSHO.....",
-    ".....OHHSSSSSSSSSHO.....",
-    ".....OHHHSSSSSSHHHO.....",
-    "......OHHHHHHHHHHO......",
-    ".......OOSSSSSSOO.......",
-    ".....OOOJJTTTTJJOOO.....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OSSjJTTTTTTJjSSO....",
-    "....OSSOOPPPPPPOOOSSO...",
-    ".....OO.OPPPPPPO..OO....",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OBBOOBBO........",
-    "........OgBOOBgO........",
-    ".......OOBBOOBBOO.......",
-    ".......OOOOO.OOOO.......",
-    "........................",
-    "........................"
-  ];
-
-  const baranIdle1 = [
-    "........................",
-    "........................",
-    ".......OOOOOOOOOO.......",
-    "......OOHhhhhhhhOO......",
-    ".....OHhHHHHHHHHhHO.....",
-    ".....OHHSSSSSSSSSHO.....",
-    ".....OHSSSSSSSSSSHO.....",
-    ".....OHSEESSSSEESHO.....",
-    ".....OHSSSSSSSSSSHO.....",
-    ".....OHHSSSSSSSSSHO.....",
-    ".....OHHHSSSSSSHHHO.....",
-    "......OHHHHHHHHHHO......",
-    ".......OOSSSSSSOO.......",
-    ".....OOOJJTTTTJJOOO.....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OJJjJTTTTTTJjJJO....",
-    "....OSSjJTTTTTTJjSSO....",
-    "....OSSOOPPPPPPOOOSSO...",
-    ".....OO.OPPPPPPO..OO....",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OPPpPPPO........",
-    "........OBBOOBBO........",
-    "........OgBOOBgO........",
-    ".......OOBBOOBBOO.......",
-    ".......OOOOO.OOOO.......",
-    "........................",
-    "........................"
-  ];
-
-  /* BARAN — 4 Kareli Belirgin Adım Döngüsü (Sola dönük; sağa yürürken aynalanır) — 24x36 */
-  const baranWalk0 = [
-    ".......OOOOOOOOO........",
-    "......OOHhhhhhhOO.......",
-    ".....OHhHHHHHHHHHO......",
-    ".....OHSSSSSSSSSHO......",
-    ".....OHSEESSSSSSHO......",
-    ".....OHSSSSSSSSSHO......",
-    ".....OHHHSSSSSSSHO......",
-    "......OHHHHHHHHHO.......",
-    ".......OOSSSSSOO........",
-    "......OOTTJJJJJOO.......",
-    ".....OOTTTJJJJJjJO......",
-    ".....OOTTTJJjjSSSO......",
-    ".....OOTTTJJjJSSSO......",
-    "......OOTTJJjJSSO.......",
-    "......OOTTJJjJOO........",
-    ".......OPPPPPPO.........",
-    "......OPPP..OppO........",
-    ".....OPPP....OppO.......",
-    "....OPPP......OppO......",
-    "...OPPP........OppO.....",
-    "...OPPP.........OppO....",
-    "..OPPP..........OppO....",
-    "..OBBO..........OBBO....",
-    ".OOBgO..........OgBOO...",
-    ".OBBBO..........OBBBO...",
-    ".OOOOO..........OOOOO...",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  const baranWalk1 = [
-    "........................",
-    ".......OOOOOOOOO........",
-    "......OOHhhhhhhOO.......",
-    ".....OHhHHHHHHHHHO......",
-    ".....OHSSSSSSSSSHO......",
-    ".....OHSEESSSSSSHO......",
-    ".....OHSSSSSSSSSHO......",
-    ".....OHHHSSSSSSSHO......",
-    "......OHHHHHHHHHO.......",
-    ".......OOSSSSSOO........",
-    "......OOTTJJJJJOO.......",
-    "......OOTTJJJJjJO.......",
-    "......OOTTJJjJSSO.......",
-    "......OOTTJJjJSSO.......",
-    "......OOTTJJjJOO........",
-    ".......OPPPPPPO.........",
-    ".......OPPPpPPO.........",
-    ".......OPPPpPPO.........",
-    ".......OPPPpPPO.........",
-    ".......OPPPpPPO.........",
-    ".......OPPPpPPO.........",
-    ".......OPPPpPPO.........",
-    ".......OBBBBBBO.........",
-    "......OOBgBBgBO.........",
-    "......OBBBBBBBO.........",
-    "......OOOOOOOOO.........",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  const baranWalk2 = [
-    ".......OOOOOOOOO........",
-    "......OOHhhhhhhOO.......",
-    ".....OHhHHHHHHHHHO......",
-    ".....OHSSSSSSSSSHO......",
-    ".....OHSEESSSSSSHO......",
-    ".....OHSSSSSSSSSHO......",
-    ".....OHHHSSSSSSSHO......",
-    "......OHHHHHHHHHO.......",
-    ".......OOSSSSSOO........",
-    "......OOTTJJJJJOO.......",
-    "......OOTTJJJJjJO.......",
-    "......OOTTJJJJjJO.......",
-    "......OOTTJJjJSSO.......",
-    "......OOTTJJjJSSO.......",
-    "......OOTTJJjJOO........",
-    ".......OPPPPPPO.........",
-    "......OppO..OPPPO.......",
-    ".....OppO....OPPPO......",
-    "....OppO......OPPPO.....",
-    "...OppO........OPPPO....",
-    "...OppO.........OPPPO...",
-    "..OppO..........OPPPO...",
-    "..OBBO..........OBBO....",
-    ".OOBgO..........OgBOO...",
-    ".OBBBO..........OBBBO...",
-    ".OOOOO..........OOOOO...",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................",
-    "........................"
-  ];
-
-  /* Ayak tabanlarının her karede zemine tam oturması için alt hizalama */
-  function alignBottom36(rawRows) {
-    const nonEmpty = rawRows.filter(r => r.replace(/\./g, "").length > 0);
-    const padTop = Math.max(0, 36 - nonEmpty.length);
-    const topRows = Array(padTop).fill(".".repeat(24));
-    return [...topRows, ...nonEmpty].slice(0, 36);
-  }
-
-  SPRITE_BANK.melIdle0 = bakePixelSprite(alignBottom36(melIdle0), MEL_PAL);
-  SPRITE_BANK.melIdle1 = bakePixelSprite(alignBottom36(melIdle1), MEL_PAL);
-  SPRITE_BANK.melWalk0 = bakePixelSprite(alignBottom36(melWalk0), MEL_PAL);
-  SPRITE_BANK.melWalk1 = bakePixelSprite(alignBottom36(melWalk1), MEL_PAL);
-  SPRITE_BANK.melWalk2 = bakePixelSprite(alignBottom36(melWalk2), MEL_PAL);
-  SPRITE_BANK.melWalk3 = SPRITE_BANK.melWalk1;
-
-  SPRITE_BANK.baranIdle0 = bakePixelSprite(alignBottom36(baranIdle0), BARAN_PAL);
-  SPRITE_BANK.baranIdle1 = bakePixelSprite(alignBottom36(baranIdle1), BARAN_PAL);
-  SPRITE_BANK.baranWalk0 = bakePixelSprite(alignBottom36(baranWalk0), BARAN_PAL);
-  SPRITE_BANK.baranWalk1 = bakePixelSprite(alignBottom36(baranWalk1), BARAN_PAL);
-  SPRITE_BANK.baranWalk2 = bakePixelSprite(alignBottom36(baranWalk2), BARAN_PAL);
-  SPRITE_BANK.baranWalk3 = SPRITE_BANK.baranWalk1;
+(function loadSpriteSheetWithFallback(index = 0) {
+  if (index >= CONFIG.spriteSources.length) return;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => buildTransparentSpriteCanvas(img);
+  img.onerror = () => loadSpriteSheetWithFallback(index + 1);
+  img.src = CONFIG.spriteSources[index];
 })();
 
-function drawCrispCharacterSprite(spriteKey, centerX, bottomY, targetH, flipX = false) {
-  const spr = SPRITE_BANK[spriteKey];
-  if (!spr) return;
-  const aspect = spr.width / spr.height;
+function drawSheetFrame(rectKey, centerX, bottomY, targetH) {
+  const r = CONFIG.spriteRects[rectKey];
+  if (!transparentSpriteCanvas || !r) {
+    const w = targetH * 0.55;
+    ctx.save();
+    ctx.fillStyle = rectKey.startsWith("mel") ? "#dc2638" : "#58603f";
+    ctx.fillRect(Math.round(centerX - w / 2), Math.round(bottomY - targetH), Math.round(w), Math.round(targetH));
+    ctx.restore();
+    return;
+  }
+
+  const sw0 = transparentSpriteCanvas.width;
+  const sh0 = transparentSpriteCanvas.height;
+  const sx = Math.round(r.rx * sw0);
+  const sy = Math.round(r.ry * sh0);
+  const sw = Math.round(r.rw * sw0);
+  const sh = Math.round(r.rh * sh0);
+
+  const aspect = sw / Math.max(1, sh);
   const targetW = Math.round(targetH * aspect);
   const drawH = Math.round(targetH);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(Math.round(centerX), Math.round(bottomY));
-  if (flipX) ctx.scale(-1, 1);
-  ctx.drawImage(spr, Math.round(-targetW / 2), -drawH, targetW, drawH);
+  ctx.drawImage(
+    transparentSpriteCanvas,
+    sx, sy, sw, sh,
+    Math.round(centerX - targetW / 2),
+    Math.round(bottomY - drawH),
+    targetW,
+    drawH
+  );
   ctx.restore();
 }
 
-/* Yıldız izlerken banka oturan çift sahnesi — sıfır taşma, sıfır dama kalıntısı */
-function drawCoupleBenchScene(melX, baranX, groundY, charH, mode, time) {
+function drawCoupleBenchFromSheet(melX, baranX, groundY, targetH, mode, time) {
   const midX = Math.round((melX + baranX) / 2);
-  const scale = charH / 36;
-  const px = (v) => Math.round(v * scale);
+  const rectKey = mode === "kiss" ? "benchKiss" : (mode === "smile" ? "benchSmile" : "benchGaze");
+  const r = CONFIG.spriteRects[rectKey];
 
-  const benchW = px(44);
-  const seatY = Math.round(groundY - px(10));
-  const backTopY = Math.round(groundY - px(22));
+  const aspect = transparentSpriteCanvas
+    ? (r.rw * transparentSpriteCanvas.width) / Math.max(1, r.rh * transparentSpriteCanvas.height)
+    : 1.50;
+
+  const benchH = Math.round(targetH * 1.12);
+  const benchW = Math.round(benchH * aspect);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  if (transparentSpriteCanvas) {
+    const sw0 = transparentSpriteCanvas.width;
+    const sh0 = transparentSpriteCanvas.height;
+    const sx = Math.round(r.rx * sw0);
+    const sy = Math.round(r.ry * sh0);
+    const sw = Math.round(r.rw * sw0);
+    const sh = Math.round(r.rh * sh0);
 
-  /* Bank sırt tahtaları ve demir ayaklar */
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(midX - Math.round(benchW / 2) + px(3), backTopY, px(2), px(22));
-  ctx.fillRect(midX + Math.round(benchW / 2) - px(5), backTopY, px(2), px(22));
-
-  ctx.fillStyle = "#7c4722";
-  ctx.fillRect(midX - Math.round(benchW / 2) + px(2), backTopY + px(2), benchW - px(4), px(3));
-  ctx.fillRect(midX - Math.round(benchW / 2) + px(2), backTopY + px(7), benchW - px(4), px(3));
-
-  /* Oturma tahtası */
-  ctx.fillStyle = "#96582a";
-  ctx.fillRect(midX - Math.round(benchW / 2), seatY, benchW, px(3));
-  ctx.fillStyle = "#5c3317";
-  ctx.fillRect(midX - Math.round(benchW / 2), seatY + px(3), benchW, px(2));
-
-  /* Kolçaklar */
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(midX - Math.round(benchW / 2), seatY - px(4), px(2), px(14));
-  ctx.fillRect(midX + Math.round(benchW / 2) - px(2), seatY - px(4), px(2), px(14));
-
-  const lean = mode === "hug" ? px(2) : 0;
-  const melSeatX = midX - px(8) + lean;
-  const baranSeatX = midX + px(8) - lean;
-
-  /* Mel oturuş */
-  ctx.fillStyle = "#8f223b";
-  ctx.fillRect(melSeatX - px(5), seatY - px(19), px(10), px(12));
-  ctx.fillStyle = "#f7cbb7";
-  ctx.fillRect(melSeatX - px(3), seatY - px(17), px(6), px(6));
-  ctx.fillStyle = "#dc2638";
-  ctx.fillRect(melSeatX - px(4), seatY - px(11), px(8), px(7));
-  ctx.fillStyle = "#334155";
-  ctx.fillRect(melSeatX - px(4), seatY - px(4), px(8), px(4));
-  ctx.fillStyle = "#f7cbb7";
-  ctx.fillRect(melSeatX - px(3), seatY + px(1), px(2), px(6));
-  ctx.fillRect(melSeatX + px(1), seatY + px(1), px(2), px(6));
-  ctx.fillStyle = "#18181b";
-  ctx.fillRect(melSeatX - px(3), seatY + px(7), px(2), px(3));
-  ctx.fillRect(melSeatX + px(1), seatY + px(7), px(2), px(3));
-
-  /* Baran oturuş */
-  ctx.fillStyle = "#3b2214";
-  ctx.fillRect(baranSeatX - px(4), seatY - px(21), px(8), px(4));
-  ctx.fillStyle = "#ecc0a8";
-  ctx.fillRect(baranSeatX - px(3), seatY - px(17), px(6), px(6));
-  ctx.fillStyle = "#3b2214";
-  ctx.fillRect(baranSeatX - px(3), seatY - px(13), px(6), px(2));
-  ctx.fillStyle = "#58603f";
-  ctx.fillRect(baranSeatX - px(5), seatY - px(11), px(10), px(8));
-  ctx.fillStyle = "#1e293b";
-  ctx.fillRect(baranSeatX - px(2), seatY - px(11), px(4), px(8));
-  ctx.fillStyle = "#3c3e2c";
-  ctx.fillRect(baranSeatX - px(4), seatY - px(3), px(3), px(10));
-  ctx.fillRect(baranSeatX + px(1), seatY - px(3), px(3), px(10));
-  ctx.fillStyle = "#1d1613";
-  ctx.fillRect(baranSeatX - px(4), seatY + px(7), px(3), px(3));
-  ctx.fillRect(baranSeatX + px(1), seatY + px(7), px(3), px(3));
-
-  if (mode === "hug") {
-    ctx.fillStyle = "#58603f";
-    ctx.fillRect(melSeatX - px(1), seatY - px(9), baranSeatX - melSeatX + px(2), px(3));
-  }
-
-  /* Yüz ifadeleri (gaze: yukarı bakış, smile/hug: birbirine gülümseme) */
-  ctx.fillStyle = "#181326";
-  if (mode === "gaze") {
-    ctx.fillRect(melSeatX - px(2), seatY - px(16), px(1), px(1));
-    ctx.fillRect(melSeatX + px(1), seatY - px(16), px(1), px(1));
-    ctx.fillRect(baranSeatX - px(2), seatY - px(16), px(1), px(1));
-    ctx.fillRect(baranSeatX + px(1), seatY - px(16), px(1), px(1));
+    ctx.drawImage(
+      transparentSpriteCanvas,
+      sx, sy, sw, sh,
+      Math.round(midX - benchW / 2),
+      Math.round(groundY - benchH),
+      benchW,
+      benchH
+    );
   } else {
-    ctx.fillRect(melSeatX, seatY - px(15), px(1), px(1));
-    ctx.fillRect(melSeatX + px(2), seatY - px(15), px(1), px(1));
-    ctx.fillRect(baranSeatX - px(2), seatY - px(15), px(1), px(1));
-    ctx.fillRect(baranSeatX, seatY - px(15), px(1), px(1));
+    ctx.fillStyle = "#6f4528";
+    ctx.fillRect(Math.round(midX - 38), Math.round(groundY - 24), 76, 24);
   }
 
   const bob = Math.sin(time * 0.005) * 4;
   ctx.textAlign = "center";
-  if (mode === "hug") {
-    ctx.font = "bold 17px 'Pixelify Sans'";
+  if (mode === "kiss") {
+    ctx.font = "bold 18px 'Pixelify Sans'";
     ctx.fillStyle = "#ff3366";
-    ctx.fillText("♥ ♥", midX, Math.round(backTopY - 8 + bob));
+    ctx.fillText("♥ ♥", midX, Math.round(groundY - benchH - 6 + bob));
   } else if (mode === "smile") {
     ctx.font = "16px 'Pixelify Sans'";
     ctx.fillStyle = "#ff5d8f";
-    ctx.fillText("♥", midX, Math.round(backTopY - 8 + bob));
+    ctx.fillText("♥", midX, Math.round(groundY - benchH - 6 + bob));
   } else {
     ctx.font = "15px 'Pixelify Sans'";
     ctx.fillStyle = "#ffd460";
-    ctx.fillText("✦", midX, Math.round(backTopY - 8 + bob));
+    ctx.fillText("✦", midX, Math.round(groundY - benchH - 6 + bob));
   }
-
   ctx.restore();
 }
 
+/* ============================================================================
+   SES & MÜZİK MOTORU
+   ============================================================================ */
 let sharedAudioCtx = null;
 
 function getAudioContext() {
@@ -1086,6 +712,9 @@ function playInteractionSFX(zoneId) {
   } catch (_) {}
 }
 
+/* ============================================================================
+   DURUM YÖNETİMİ & İLERLEME KAYDI
+   ============================================================================ */
 const STORAGE_STARS_KEY = "mel_bday_stars_v12";
 const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v10";
 const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v10";
@@ -1108,7 +737,7 @@ const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
 const savedDec19Count = parseInt(localStorage.getItem(STORAGE_DEC19_COUNT_KEY) || "1", 10);
 const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_KEY) || "[]");
 
-const COUPLE_BENCH_MODES = ["gaze", "hug", "smile"];
+const COUPLE_BENCH_MODES = ["gaze", "kiss", "smile"];
 
 const state = {
   discoveredStars: initialDiscoveredSet,
@@ -1209,6 +838,9 @@ function getMainStarScreenPos(star) {
   return { x: centerX + star.hx * halfW, y: centerY + star.hy * halfH };
 }
 
+/* ============================================================================
+   TOKYO SAHNESİ & ETKİLEŞİMLİ BİNALAR
+   ============================================================================ */
 function drawRamenStall(x, groundY, time, isMobile) {
   const w = isMobile ? 104 : 136;
   const h = isMobile ? 96 : 114;
@@ -1866,7 +1498,6 @@ function updateAndRender(time) {
     }
   }
 
-  /* Baran hareket ve adım senkronizasyonu */
   if (state.baran.active) {
     const spacing = canvas.width < 500 ? 0.095 : 0.062;
     const refMelX = state.mel.walking ? state.mel.targetX : state.mel.x;
@@ -1894,47 +1525,42 @@ function updateAndRender(time) {
   updateAndDrawStardust(promenadeY);
   updateAndDrawPropSparks(dt);
 
-  const charH = canvas.width < 500 ? 76 : 90;
-  const idleFrameIdx = Math.floor(time / 550) % 2;
+  const charH = canvas.width < 500 ? 78 : 92;
+  const breathBob = !state.mel.walking && Math.floor(time / 550) % 2 === 0 ? 2 : 0;
 
   const melDrawX = state.mel.x * canvas.width;
-  const melDrawY = promenadeY + 4;
+  const melDrawY = promenadeY + 5 + breathBob;
 
   const isSeatedPair = state.baran.active && state.mel.sittingTogether && !state.mel.walking && !state.baran.walking;
 
   if (isSeatedPair) {
     const baranDrawX = state.baran.x * canvas.width;
-    drawCoupleBenchScene(melDrawX, baranDrawX, promenadeY + 4, charH, state.coupleBenchMode, time);
+    drawCoupleBenchFromSheet(melDrawX, baranDrawX, promenadeY + 5, charH, state.coupleBenchMode, time);
   } else {
-    /* Mel: 4 kareli adım döngüsü (sol adım -> geçiş -> sağ adım -> geçiş) */
+    /* Mel: Sayfadaki doğal sol ve sağ adım kareleriyle 4 aşamalı yürüyüş */
     const melStepIdx = Math.floor(state.mel.walkTimer * 6.5) % 4;
-    const melKey = state.mel.walking ? `melWalk${melStepIdx}` : `melIdle${idleFrameIdx}`;
+    const melLeftCycle = ["melWalkLeftA", "melIdleLeft", "melWalkLeftB", "melIdleLeft"];
+    const melRightCycle = ["melWalkRightA", "melIdleRight", "melWalkRightB", "melIdleRight"];
+    const melKey = state.mel.walking
+      ? (state.mel.facing === 1 ? melRightCycle[melStepIdx] : melLeftCycle[melStepIdx])
+      : "melIdleFront";
     const melStepBob = state.mel.walking && (melStepIdx === 0 || melStepIdx === 2) ? -2 : 0;
 
-    drawCrispCharacterSprite(
-      melKey,
-      melDrawX,
-      melDrawY + melStepBob,
-      charH,
-      state.mel.walking && state.mel.facing === 1
-    );
+    drawSheetFrame(melKey, melDrawX, melDrawY + melStepBob, charH);
 
     if (state.baran.active) {
-      /* Baran: 4 kareli adım döngüsü (sol adım -> geçiş -> sağ adım -> geçiş) */
+      /* Baran: Sayfadaki doğal sol ve sağ adım kareleriyle 4 aşamalı yürüyüş */
       const baranStepIdx = Math.floor(state.baran.walkTimer * 6.5) % 4;
-      const baranKey = state.baran.walking ? `baranWalk${baranStepIdx}` : `baranIdle${idleFrameIdx}`;
+      const baranLeftCycle = ["baranWalkLeftA", "baranIdleLeft", "baranWalkLeftB", "baranIdleLeft"];
+      const baranRightCycle = ["baranWalkRightA", "baranIdleRight", "baranWalkRightB", "baranIdleRight"];
+      const baranKey = state.baran.walking
+        ? (state.baran.facing === 1 ? baranRightCycle[baranStepIdx] : baranLeftCycle[baranStepIdx])
+        : "baranIdleFront";
       const baranStepBob = state.baran.walking && (baranStepIdx === 0 || baranStepIdx === 2) ? -2 : 0;
       const baranDrawX = state.baran.x * canvas.width;
 
-      drawCrispCharacterSprite(
-        baranKey,
-        baranDrawX,
-        melDrawY + baranStepBob,
-        charH,
-        state.baran.walking && state.baran.facing === 1
-      );
+      drawSheetFrame(baranKey, baranDrawX, melDrawY + baranStepBob, charH);
 
-      /* İkisi de dururken başlarının tam ortasında kalp */
       if (!state.baran.walking && !state.mel.walking && Math.abs(state.mel.x - state.baran.x) < 0.22) {
         const midX = ((state.mel.x + state.baran.x) / 2) * canvas.width;
         const heartY = promenadeY - charH - 12 + Math.sin(time * 0.005) * 4;
@@ -1951,6 +1577,9 @@ function updateAndRender(time) {
 }
 requestAnimationFrame(updateAndRender);
 
+/* ============================================================================
+   YILDIZ TOZU & ETKİLEŞİM YÖNETİMİ
+   ============================================================================ */
 function spawnStardust(starX, starY, targetX, targetY) {
   for (let i = 0; i < 28; i++) {
     state.stardust.push({
@@ -2102,6 +1731,9 @@ canvas.addEventListener("click", (e) => {
   }
 });
 
+/* ============================================================================
+   MODAL, PIXEL-ART FOTOĞRAF AÇILIMI & POLAROID YÜKLEME
+   ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
 const modalTitle = document.getElementById("modalTitle");
