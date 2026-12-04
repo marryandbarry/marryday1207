@@ -193,7 +193,7 @@
 
     .photo-frame {
       width: 100%;
-      min-height: 200px;
+      min-height: 210px;
       max-height: 58vh;
       background: #050814;
       border: 2px solid rgba(255, 255, 255, 0.25);
@@ -205,6 +205,19 @@
       justify-content: center;
     }
 
+    #mediaLoadingBadge {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold);
+      font-size: 14px;
+      background: #050814;
+      z-index: 2;
+      letter-spacing: 0.5px;
+    }
+
     #revealPhoto, #revealGif, #revealVideo {
       width: 100%;
       max-height: 58vh;
@@ -213,15 +226,17 @@
       display: block;
       background: #050814;
       image-rendering: auto;
+      position: relative;
+      z-index: 1;
     }
 
-    #revealPhoto.fade-in, #revealGif.fade-in {
-      animation: mediaFadeIn 0.4s ease forwards;
-    }
-
-    @keyframes mediaFadeIn {
-      0% { opacity: 0; transform: scale(0.985); }
-      100% { opacity: 1; transform: scale(1); }
+    #pixelOverlayCanvas {
+      position: absolute;
+      pointer-events: none;
+      image-rendering: pixelated;
+      z-index: 4;
+      display: none;
+      transition: opacity 0.24s ease;
     }
 
     #revealCanvas {
@@ -363,9 +378,11 @@
         <button class="close-btn" id="closeModalBtn">✕</button>
       </div>
       <div class="photo-frame" id="photoFrame">
+        <div id="mediaLoadingBadge">Yükleniyor... ✨</div>
         <img id="revealPhoto" alt="Yıldız Fotoğrafı" style="display:none;" />
         <img id="revealGif" alt="Yıldız GIF" style="display:none;" />
         <video id="revealVideo" controls loop playsinline style="display:none;"></video>
+        <canvas id="pixelOverlayCanvas"></canvas>
         <canvas id="revealCanvas" width="400" height="300" style="display:none;"></canvas>
       </div>
       <div id="customContentArea"></div>
@@ -931,6 +948,10 @@ const state = {
   coupleBenchMode: "gaze",
   coupleBenchModeIndex: 0,
   starRevealTimer: null,
+  pixelAnimTimer: null,
+  pixelFadeTimer: null,
+  activeBlobUrls: [],
+  activeRevealMediaEl: null,
   revealRunId: 0,
   mel: {
     x: 0.45, targetX: 0.45, facing: 1, walking: false, sittingBench: false,
@@ -1682,7 +1703,6 @@ function updateAndRender(time) {
     }
   }
 
-  /* Baran takip: Mel ile birebir aynı yürüme hızı */
   if (state.baran.active) {
     const spacing = canvas.width < 500 ? 0.088 : 0.056;
     const prevBaranX = state.baran.x;
@@ -1959,35 +1979,59 @@ canvas.addEventListener("click", (e) => {
 });
 
 /* ============================================================================
-   MODAL, TAM ÇÖZÜNÜRLÜKLÜ FOTOĞRAF, GIF VE MP4 VİDEO OYNATICI
+   MODAL, PİKSELDEN HD'YE GEÇİŞ EFEKTİ, GIF & VİDEO OYNATICI
    ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
 const modalTitle = document.getElementById("modalTitle");
 const modalText = document.getElementById("modalText");
 const photoFrame = document.getElementById("photoFrame");
+const mediaLoadingBadge = document.getElementById("mediaLoadingBadge");
 const revealPhotoEl = document.getElementById("revealPhoto");
 const revealGifEl = document.getElementById("revealGif");
 const revealVideoEl = document.getElementById("revealVideo");
+const pixelOverlayCanvas = document.getElementById("pixelOverlayCanvas");
 const revealCanvasEl = document.getElementById("revealCanvas");
 const customContentArea = document.getElementById("customContentArea");
 const replayPixelBtn = document.getElementById("replayPixelBtn");
 const reunionPhotoInput = document.getElementById("reunionPhotoInput");
 
+function stopPixelTransition() {
+  if (state.pixelAnimTimer) {
+    clearInterval(state.pixelAnimTimer);
+    state.pixelAnimTimer = null;
+  }
+  if (state.pixelFadeTimer) {
+    clearTimeout(state.pixelFadeTimer);
+    state.pixelFadeTimer = null;
+  }
+  pixelOverlayCanvas.style.display = "none";
+  pixelOverlayCanvas.style.opacity = "1";
+}
+
+function revokeAllBlobUrls() {
+  while (state.activeBlobUrls.length > 0) {
+    const u = state.activeBlobUrls.pop();
+    try { URL.revokeObjectURL(u); } catch (_) {}
+  }
+}
+
 function resetStarMediaElements() {
   state.revealRunId++;
+  stopPixelTransition();
+  revokeAllBlobUrls();
+  state.activeRevealMediaEl = null;
   replayPixelBtn.style.display = "none";
+  mediaLoadingBadge.style.display = "none";
 
   revealPhotoEl.onload = null;
   revealPhotoEl.onerror = null;
   revealPhotoEl.style.display = "none";
-  revealPhotoEl.classList.remove("fade-in");
   revealPhotoEl.removeAttribute("src");
 
   revealGifEl.onload = null;
   revealGifEl.onerror = null;
   revealGifEl.style.display = "none";
-  revealGifEl.classList.remove("fade-in");
   revealGifEl.removeAttribute("src");
 
   revealVideoEl.onloadeddata = null;
@@ -2000,15 +2044,122 @@ function resetStarMediaElements() {
   revealCanvasEl.style.display = "none";
 }
 
-function getMediaKind(src) {
-  if (!src) return "unknown";
-  const clean = src.split("?")[0].split("#")[0].toLowerCase();
-  if (clean.startsWith("data:video/") || /\.(mp4|webm|mov|m4v|ogg)$/.test(clean)) {
-    return "video";
+function runPixelToClearTransition(mediaEl, runId) {
+  stopPixelTransition();
+  if (!mediaEl || runId !== state.revealRunId) return;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      if (runId !== state.revealRunId) return;
+
+      const frameRect = photoFrame.getBoundingClientRect();
+      const mediaRect = mediaEl.getBoundingClientRect();
+
+      const dispW = Math.max(60, Math.round(mediaRect.width || frameRect.width || 360));
+      const dispH = Math.max(60, Math.round(mediaRect.height || 260));
+      const offsetX = Math.max(0, Math.round(mediaRect.left - frameRect.left));
+      const offsetY = Math.max(0, Math.round(mediaRect.top - frameRect.top));
+
+      pixelOverlayCanvas.width = dispW;
+      pixelOverlayCanvas.height = dispH;
+      pixelOverlayCanvas.style.left = offsetX + "px";
+      pixelOverlayCanvas.style.top = offsetY + "px";
+      pixelOverlayCanvas.style.width = dispW + "px";
+      pixelOverlayCanvas.style.height = dispH + "px";
+      pixelOverlayCanvas.style.opacity = "1";
+      pixelOverlayCanvas.style.display = "block";
+
+      const pCtx = pixelOverlayCanvas.getContext("2d");
+      const tinyCanvas = document.createElement("canvas");
+      const tinyCtx = tinyCanvas.getContext("2d");
+
+      const blockSteps = [38, 26, 18, 12, 7, 4];
+      let stepIdx = 0;
+
+      const drawStep = (blockSize) => {
+        const cols = Math.max(4, Math.round(dispW / blockSize));
+        const rows = Math.max(4, Math.round(dispH / blockSize));
+        tinyCanvas.width = cols;
+        tinyCanvas.height = rows;
+
+        tinyCtx.imageSmoothingEnabled = true;
+        tinyCtx.clearRect(0, 0, cols, rows);
+        tinyCtx.drawImage(mediaEl, 0, 0, cols, rows);
+
+        pCtx.imageSmoothingEnabled = false;
+        pCtx.clearRect(0, 0, dispW, dispH);
+        pCtx.drawImage(tinyCanvas, 0, 0, cols, rows, 0, 0, dispW, dispH);
+      };
+
+      drawStep(blockSteps[0]);
+      stepIdx = 1;
+
+      state.pixelAnimTimer = setInterval(() => {
+        if (runId !== state.revealRunId) {
+          stopPixelTransition();
+          return;
+        }
+        if (stepIdx < blockSteps.length) {
+          drawStep(blockSteps[stepIdx]);
+          stepIdx++;
+        } else {
+          clearInterval(state.pixelAnimTimer);
+          state.pixelAnimTimer = null;
+          pixelOverlayCanvas.style.opacity = "0";
+          state.pixelFadeTimer = setTimeout(() => {
+            state.pixelFadeTimer = null;
+            pixelOverlayCanvas.style.display = "none";
+            pixelOverlayCanvas.style.opacity = "1";
+          }, 250);
+        }
+      }, 150);
+    });
+  });
+}
+
+function detectBinaryMediaInfo(buffer) {
+  const bytes = new Uint8Array(buffer.slice(0, 16));
+  if (bytes.length < 4) return { kind: "unknown", mime: "" };
+
+  // GIF87a / GIF89a
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+    return { kind: "gif", mime: "image/gif" };
   }
-  if (clean.startsWith("data:image/gif") || /\.gif$/.test(clean)) {
-    return "gif";
+  // PNG / APNG
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47) {
+    return { kind: "image", mime: "image/png" };
   }
+  // JPEG
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF) {
+    return { kind: "image", mime: "image/jpeg" };
+  }
+  // WebP (RIFF....WEBP)
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  ) {
+    return { kind: "gif", mime: "image/webp" };
+  }
+  // MP4 / MOV / M4V (....ftyp)
+  if (
+    bytes.length >= 8 &&
+    bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70
+  ) {
+    return { kind: "video", mime: "video/mp4" };
+  }
+  // WebM / Matroska
+  if (bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3) {
+    return { kind: "video", mime: "video/webm" };
+  }
+
+  return { kind: "unknown", mime: "" };
+}
+
+function getExtensionKind(src) {
+  const clean = (src || "").split("?")[0].split("#")[0].toLowerCase();
+  if (/\.(mp4|webm|mov|m4v|ogg)$/.test(clean)) return "video";
+  if (/\.gif$/.test(clean)) return "gif";
   return "image";
 }
 
@@ -2022,7 +2173,11 @@ function buildMediaCandidates(primarySrc, starId) {
 
   const baseFromSrc = primarySrc ? primarySrc.replace(/\.[^/.]+$/, "") : "";
   const bases = [baseFromSrc, String(starId)].filter(Boolean);
-  const exts = ["png", "jpeg", "jpg", "gif", "mp4", "webp", "webm", "PNG", "JPEG", "JPG", "GIF", "MP4"];
+  const exts = [
+    "gif", "GIF", "gif.gif", "gif.mp4",
+    "png", "PNG", "jpeg", "JPEG", "jpg", "JPG",
+    "mp4", "MP4", "mov", "MOV", "webm", "webp", "WEBP"
+  ];
 
   for (const base of bases) {
     for (const ext of exts) {
@@ -2189,8 +2344,11 @@ function playStarMediaReveal(mediaSrc, starId) {
   const w = revealCanvasEl.width, h = revealCanvasEl.height;
   const candidates = buildMediaCandidates(mediaSrc, starId);
 
+  mediaLoadingBadge.style.display = "flex";
+
   const showPlaceholder = () => {
     if (runId !== state.revealRunId) return;
+    mediaLoadingBadge.style.display = "none";
     replayPixelBtn.style.display = "none";
     revealPhotoEl.style.display = "none";
     revealVideoEl.style.display = "none";
@@ -2199,7 +2357,7 @@ function playStarMediaReveal(mediaSrc, starId) {
     drawPlaceholderCard(rCtx, w, h, starId);
   };
 
-  function tryVideoSrc(src, onFail) {
+  function displayVideoUrl(url, onFail) {
     if (runId !== state.revealRunId) return;
     revealPhotoEl.style.display = "none";
     revealGifEl.style.display = "none";
@@ -2208,6 +2366,8 @@ function playStarMediaReveal(mediaSrc, starId) {
 
     revealVideoEl.onloadeddata = () => {
       if (runId !== state.revealRunId) return;
+      mediaLoadingBadge.style.display = "none";
+      state.activeRevealMediaEl = revealVideoEl;
       replayPixelBtn.style.display = "inline-block";
       revealVideoEl.muted = false;
       revealVideoEl.play().catch(() => {
@@ -2220,11 +2380,54 @@ function playStarMediaReveal(mediaSrc, starId) {
       revealVideoEl.style.display = "none";
       onFail();
     };
-    revealVideoEl.src = src;
+    revealVideoEl.src = url;
     revealVideoEl.load();
   }
 
-  function tryCandidate(idx) {
+  function displayImageOrGifUrl(url, isGif, onFail) {
+    if (runId !== state.revealRunId) return;
+    const targetEl = isGif ? revealGifEl : revealPhotoEl;
+    const otherEl = isGif ? revealPhotoEl : revealGifEl;
+
+    otherEl.style.display = "none";
+    revealVideoEl.style.display = "none";
+    revealCanvasEl.style.display = "none";
+    targetEl.style.display = "block";
+
+    targetEl.onload = () => {
+      if (runId !== state.revealRunId) return;
+      if (targetEl.naturalWidth === 0) {
+        targetEl.style.display = "none";
+        onFail();
+        return;
+      }
+      mediaLoadingBadge.style.display = "none";
+      state.activeRevealMediaEl = targetEl;
+      replayPixelBtn.style.display = "inline-block";
+      runPixelToClearTransition(targetEl, runId);
+    };
+
+    targetEl.onerror = () => {
+      if (runId !== state.revealRunId) return;
+      targetEl.style.display = "none";
+      onFail();
+    };
+
+    targetEl.src = url;
+  }
+
+  function tryDirectDomLoad(src, nextStep) {
+    const extKind = getExtensionKind(src);
+    if (extKind === "video") {
+      displayVideoUrl(src, nextStep);
+    } else if (extKind === "gif") {
+      displayImageOrGifUrl(src, true, () => displayVideoUrl(src, nextStep));
+    } else {
+      displayImageOrGifUrl(src, false, nextStep);
+    }
+  }
+
+  async function tryCandidate(idx) {
     if (runId !== state.revealRunId) return;
     if (idx >= candidates.length) {
       showPlaceholder();
@@ -2232,55 +2435,42 @@ function playStarMediaReveal(mediaSrc, starId) {
     }
 
     const src = candidates[idx];
-    const kind = getMediaKind(src);
+    const nextStep = () => tryCandidate(idx + 1);
 
-    if (kind === "video") {
-      tryVideoSrc(src, () => tryCandidate(idx + 1));
-      return;
-    }
-
-    if (kind === "gif") {
-      revealPhotoEl.style.display = "none";
-      revealVideoEl.style.display = "none";
-      revealCanvasEl.style.display = "none";
-      revealGifEl.style.display = "block";
-      replayPixelBtn.style.display = "inline-block";
-
-      revealGifEl.onload = () => {
-        if (runId !== state.revealRunId) return;
-        revealGifEl.classList.remove("fade-in");
-        void revealGifEl.offsetWidth;
-        revealGifEl.classList.add("fade-in");
-      };
-      revealGifEl.onerror = () => {
-        if (runId !== state.revealRunId) return;
-        revealGifEl.style.display = "none";
-        /* Bazı .gif dosyaları aslında yeniden adlandırılmış MP4/WebM olabilir */
-        tryVideoSrc(src, () => tryCandidate(idx + 1));
-      };
-      revealGifEl.src = src;
-      return;
-    }
-
-    /* Fotoğraflar (.png, .jpeg, .jpg, .webp): Pikselleştirme olmadan tam HD çözünürlükte aç */
-    revealGifEl.style.display = "none";
-    revealVideoEl.style.display = "none";
-    revealCanvasEl.style.display = "none";
-    revealPhotoEl.style.display = "block";
-    replayPixelBtn.style.display = "none";
-
-    revealPhotoEl.onload = () => {
+    try {
+      const response = await fetch(src, { cache: "no-cache" });
       if (runId !== state.revealRunId) return;
-      revealPhotoEl.classList.remove("fade-in");
-      void revealPhotoEl.offsetWidth;
-      revealPhotoEl.classList.add("fade-in");
-    };
-    revealPhotoEl.onerror = () => {
+      if (!response.ok) {
+        nextStep();
+        return;
+      }
+
+      const buffer = await response.arrayBuffer();
       if (runId !== state.revealRunId) return;
-      revealPhotoEl.style.display = "none";
-      tryCandidate(idx + 1);
-    };
-    revealPhotoEl.src = src;
+      if (!buffer || buffer.byteLength === 0) {
+        nextStep();
+        return;
+      }
+
+      const detected = detectBinaryMediaInfo(buffer);
+      const extKind = getExtensionKind(src);
+      const finalKind = detected.kind !== "unknown" ? detected.kind : extKind;
+      const fallbackMime = finalKind === "video" ? "video/mp4" : (finalKind === "gif" ? "image/gif" : "image/png");
+      const blob = new Blob([buffer], { type: detected.mime || fallbackMime });
+      const blobUrl = URL.createObjectURL(blob);
+      state.activeBlobUrls.push(blobUrl);
+
+      if (finalKind === "video") {
+        displayVideoUrl(blobUrl, nextStep);
+      } else if (finalKind === "gif") {
+        displayImageOrGifUrl(blobUrl, true, () => displayVideoUrl(blobUrl, nextStep));
+      } else {
+        displayImageOrGifUrl(blobUrl, false, nextStep);
+      }
+    } catch (_) {
+      /* file:// protokolü gibi fetch kısıtlamalarında doğrudan DOM yüklemesine geç */
+      tryDirectDomLoad(src, nextStep);
+    }
   }
 
   tryCandidate(0);
@@ -2312,11 +2502,8 @@ replayPixelBtn.onclick = () => {
   if (revealVideoEl.style.display !== "none") {
     revealVideoEl.currentTime = 0;
     revealVideoEl.play().catch(() => {});
-  } else if (revealGifEl.style.display !== "none") {
-    const currentSrc = revealGifEl.getAttribute("src") || "";
-    revealGifEl.removeAttribute("src");
-    void revealGifEl.offsetWidth;
-    revealGifEl.src = currentSrc;
+  } else if (state.activeRevealMediaEl) {
+    runPixelToClearTransition(state.activeRevealMediaEl, state.revealRunId);
   }
 };
 
