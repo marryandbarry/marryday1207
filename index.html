@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mel'in Tokyo Yıldız Haritası ✨</title>
+  <title>Marry's Tokyo Star Map ✨</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -413,29 +413,29 @@
       <div class="badge" style="border-color:#ff6b6b; color:#ffd6d6;">TOKYO 🗼</div>
     </div>
     <div class="hud-group">
-      <button class="btn" id="musicToggleBtn">♪ MÜZİK</button>
-      <button class="btn" id="resetTestBtn" title="Test için sıfırla">↺</button>
+      <button class="btn" id="musicToggleBtn">♪ MUSIC</button>
+      <button class="btn" id="resetTestBtn" title="Reset progress">↺</button>
     </div>
   </div>
 
   <div class="constellation-banner" id="constellationBanner">
-    ✨ Hasır Şapka Takımyıldızı Tamamlandı! ✨
+    ✨ Straw Hat Constellation Completed! ✨
   </div>
 
   <div class="hint-bar" id="hintBar">
-    Yıldızlara, dükkanlara veya karakterlere dokun ✨
+    Tap the stars, shops, or characters ✨
   </div>
 
   <div class="modal-backdrop" id="starModal">
     <div class="modal-card" id="modalCard">
       <div class="modal-header">
-        <h3 class="modal-title" id="modalTitle">Yıldız #1</h3>
+        <h3 class="modal-title" id="modalTitle">Star #1</h3>
         <button class="close-btn" id="closeModalBtn">✕</button>
       </div>
       <div class="photo-frame" id="photoFrame">
-        <div id="mediaLoadingBadge">Yükleniyor... ✨</div>
-        <img id="revealPhoto" alt="Yıldız Fotoğrafı" style="display:none;" />
-        <img id="revealGif" alt="Yıldız GIF" style="display:none;" />
+        <div id="mediaLoadingBadge">Loading... ✨</div>
+        <img id="revealPhoto" alt="Star Memory Photo" style="display:none;" />
+        <img id="revealGif" alt="Star Memory GIF" style="display:none;" />
         <video id="revealVideo" controls loop playsinline preload="auto" style="display:none;"></video>
         <canvas id="pixelOverlayCanvas"></canvas>
         <canvas id="revealCanvas" width="400" height="300" style="display:none;"></canvas>
@@ -443,8 +443,8 @@
       <div id="customContentArea"></div>
       <p class="modal-text" id="modalText"></p>
       <div class="modal-actions">
-        <button class="btn" id="replayPixelBtn" style="display:none;">Tekrar İzle</button>
-        <button class="btn" id="okModalBtn">Devam Et</button>
+        <button class="btn" id="replayPixelBtn" style="display:none;">Replay</button>
+        <button class="btn" id="okModalBtn">Continue</button>
       </div>
     </div>
   </div>
@@ -463,62 +463,62 @@ const CONFIG = {
   ],
 
   spriteRects: {
-    // 1. Satır: Mel Duruş (Ön, Arka, Sağ, Sol) + 5. Slotta Tek Başına Bankta Oturuş
+    // Row 1: Marry Idle (Front, Back, Right, Left) + Solo Bench
     melIdleFront:       { rx: 0.045, ry: 0.032, rw: 0.108, rh: 0.148 },
     melIdleBack:        { rx: 0.175, ry: 0.032, rw: 0.108, rh: 0.148 },
     melIdleRight:       { rx: 0.310, ry: 0.032, rw: 0.108, rh: 0.148 },
     melIdleLeft:        { rx: 0.450, ry: 0.032, rw: 0.108, rh: 0.148 },
     melSoloBench:       { rx: 0.618, ry: 0.032, rw: 0.245, rh: 0.168, isBench: true },
 
-    // 2. Satır: Mel Yürüme (Sol A, Sağ A, Sağ B, Sol B)
+    // Row 2: Marry Walk
     melWalkLeftA:       { rx: 0.045, ry: 0.185, rw: 0.108, rh: 0.146 },
     melWalkRightA:      { rx: 0.175, ry: 0.185, rw: 0.108, rh: 0.146 },
     melWalkRightB:      { rx: 0.310, ry: 0.185, rw: 0.108, rh: 0.146 },
     melWalkLeftB:       { rx: 0.445, ry: 0.185, rw: 0.108, rh: 0.146 },
 
-    // 3. Satır: Baran Duruş (Ön, Arka, Sağ, Sol) + 5. Slotta Yan Yana El Ele Tutuşma
+    // Row 3: Barry Idle (Front, Back, Right, Left) + Holding Hands
     baranIdleFront:     { rx: 0.045, ry: 0.340, rw: 0.108, rh: 0.158 },
     baranIdleBack:      { rx: 0.175, ry: 0.340, rw: 0.108, rh: 0.158 },
     baranIdleRight:     { rx: 0.310, ry: 0.340, rw: 0.108, rh: 0.158 },
     baranIdleLeft:      { rx: 0.450, ry: 0.340, rw: 0.108, rh: 0.158 },
     coupleHoldingHands: { rx: 0.625, ry: 0.332, rw: 0.225, rh: 0.168 },
 
-    // 4. Satır: Baran Yürüme
+    // Row 4: Barry Walk
     baranWalkLeftA:     { rx: 0.045, ry: 0.504, rw: 0.108, rh: 0.148 },
     baranWalkRightA:    { rx: 0.175, ry: 0.504, rw: 0.108, rh: 0.148 },
     baranWalkRightB:    { rx: 0.310, ry: 0.504, rw: 0.108, rh: 0.148 },
     baranWalkLeftB:     { rx: 0.310, ry: 0.504, rw: 0.108, rh: 0.148, flipX: true },
 
-    // 5. Satır: Bankta Sarılarak Oturuş
+    // Row 5: Couple Bench
     benchGaze:          { rx: 0.042, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true },
     benchKiss:          { rx: 0.348, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true },
     benchSmile:         { rx: 0.654, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true }
   },
 
   mainStars: [
-    { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.png", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
-    { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "2.mp4", text: "Buraya 2. anı notu gelecek." },
-    { id: 3,  hx:  0.00, hy:  0.38, title: "3. Yıldız — Ufuk Çizgisi", photo: "3.jpeg", text: "Buraya 3. anı notu gelecek." },
-    { id: 4,  hx:  0.52, hy:  0.32, title: "4. Yıldız — Gülüşün", photo: "4.jpeg", text: "Buraya 4. anı notu gelecek." },
-    { id: 5,  hx:  1.00, hy:  0.14, title: "5. Yıldız — Doğu Rüzgarı", photo: "5.jpeg", text: "Buraya 5. anı notu gelecek." },
-    { id: 6,  hx: -0.54, hy: -0.05, title: "6. Yıldız — Kırmızı Şerit", photo: "6.jpeg", text: "Buraya 6. anı notu gelecek." },
-    { id: 7,  hx: -0.44, hy: -0.44, title: "7. Yıldız — Bulutlara Doğru", photo: "7.jpeg", text: "Buraya 7. anı notu gelecek." },
-    { id: 8,  hx: -0.18, hy: -0.76, title: "8. Yıldız — Zirveye Yakın", photo: "8.jpeg", text: "Buraya 8. anı notu gelecek." },
-    { id: 9,  hx:  0.18, hy: -0.76, title: "9. Yıldız — Kutup Yıldızım", photo: "9.mp4", text: "Buraya 9. anı notu gelecek." },
-    { id: 10, hx:  0.44, hy: -0.44, title: "10. Yıldız — Tokyo Geceleri", photo: "10.jpeg", text: "Buraya 10. anı notu gelecek." },
-    { id: 11, hx:  0.54, hy: -0.05, title: "11. Yıldız — Tokyo Rotası", photo: "11.jpeg", text: "Hasır şapka tamamlandı! 19 Aralık'ta Tokyo'da görüşmek üzere..." }
+    { id: 1,  hx: -1.00, hy:  0.14, title: "Star #1 — Tip of the Brim", photo: "1.png", text: "Write the story and memory note for photo #1 here." },
+    { id: 2,  hx: -0.52, hy:  0.32, title: "Star #2 — First Steps", photo: "2.mp4", text: "Memory note #2 goes here." },
+    { id: 3,  hx:  0.00, hy:  0.38, title: "Star #3 — Horizon Line", photo: "3.jpeg", text: "Memory note #3 goes here." },
+    { id: 4,  hx:  0.52, hy:  0.32, title: "Star #4 — Your Smile", photo: "4.jpeg", text: "Memory note #4 goes here." },
+    { id: 5,  hx:  1.00, hy:  0.14, title: "Star #5 — East Wind", photo: "5.jpeg", text: "Memory note #5 goes here." },
+    { id: 6,  hx: -0.54, hy: -0.05, title: "Star #6 — The Red Ribbon", photo: "6.jpeg", text: "Memory note #6 goes here." },
+    { id: 7,  hx: -0.44, hy: -0.44, title: "Star #7 — Toward the Clouds", photo: "7.jpeg", text: "Memory note #7 goes here." },
+    { id: 8,  hx: -0.18, hy: -0.76, title: "Star #8 — Near the Crown", photo: "8.jpeg", text: "Memory note #8 goes here." },
+    { id: 9,  hx:  0.18, hy: -0.76, title: "Star #9 — My North Star", photo: "9.mp4", text: "Memory note #9 goes here." },
+    { id: 10, hx:  0.44, hy: -0.44, title: "Star #10 — Tokyo Nights", photo: "10.jpeg", text: "Memory note #10 goes here." },
+    { id: 11, hx:  0.54, hy: -0.05, title: "Star #11 — The Tokyo Route", photo: "11.jpeg", text: "The Straw Hat is complete! See you in Tokyo on December 19..." }
   ],
 
   dec19Stars: [
-    { id: "dec1", x: 0.85, y: 0.14, title: "19 Aralık — Haneda İnişi & Kavuşma", type: "gift" },
-    { id: "dec2", x: 0.74, y: 0.22, title: "19 Aralık — İlk Fotoğraf Çerçevesi", type: "polaroid" },
-    { id: "dec3", x: 0.87, y: 0.28, title: "19 Aralık — Tokyo Macera Kuponları", type: "coupons" }
+    { id: "dec1", x: 0.85, y: 0.14, title: "Dec 19 — Haneda Touchdown & Reunion", type: "gift" },
+    { id: "dec2", x: 0.74, y: 0.22, title: "Dec 19 — First Photo Frame", type: "polaroid" },
+    { id: "dec3", x: 0.87, y: 0.28, title: "Dec 19 — Tokyo Adventure Coupons", type: "coupons" }
   ],
 
   coupons: [
-    { id: "c1", title: "Comiket / Kuyruk Jokeri", desc: "İstediğin bir sırada bekleme görevini tamamen bana devretme hakkı." },
-    { id: "c2", title: "Rota Kaptanı Kartı", desc: "O günkü tüm Tokyo planını iptal edip rotayı tamamen senin çizme hakkın." },
-    { id: "c3", title: "Sınırsız Kahve & Tatlı Bileti", desc: "Seçtiğin bir kafede hesap düşünmeden istediğin her şeyi söyleme hakkı." }
+    { id: "c1", title: "Comiket / Queue Joker", desc: "Pass any waiting-in-line duty completely over to me whenever you want." },
+    { id: "c2", title: "Route Captain Card", desc: "Cancel the day's Tokyo itinerary and redraw the entire route just the way you want." },
+    { id: "c3", title: "Unlimited Coffee & Dessert Pass", desc: "Order anything you want at a café of your choice without looking at the bill." }
   ],
 
   interactions: {
@@ -530,69 +530,69 @@ const CONFIG = {
     ],
     pokecenter: [
       "Pika pika! ⚡",
-      "Pokémon'ların iyileştirildi! ♪",
+      "Your Pokémon are healed! ♪",
       "Pi-pikachu! ♥",
       "Eevee: Vee-vee! ✨",
-      "Macera zamanı! ⚡"
+      "Adventure time! ⚡"
     ],
     vending: [
-      "Kutu düştü: Sıcak Matcha Latte 🍵",
-      "Kutu düştü: Soğuk Ramune Gazozu 🫧",
-      "Kutu düştü: Boss Siyah Kahve ☕",
-      "Kutu düştü: Şeftalili Buzlu Çay 🍑"
+      "Dispensed: Hot Matcha Latte 🍵",
+      "Dispensed: Chilled Ramune Soda 🫧",
+      "Dispensed: Boss Black Coffee ☕",
+      "Dispensed: Iced Peach Tea 🍑"
     ],
     gachapon: [
-      "Gachapon: Altın Hasır Şapka Rozeti! 👒",
-      "Gachapon: Parlayan Yıldız Anahtarlık! ⭐",
-      "Gachapon: Mini Uyuyan Pikachu! ⚡",
-      "Gachapon: Tokyo Tower Figürü! 🗼"
+      "Gachapon: Golden Straw Hat Pin! 👒",
+      "Gachapon: Glowing Star Keychain! ⭐",
+      "Gachapon: Mini Sleeping Pikachu! ⚡",
+      "Gachapon: Tokyo Tower Figurine! 🗼"
     ],
     tower: [
       "Tokyo Tower: 333m ✨",
-      "19 Aralık'ta yakından göreceğiz! 🗼",
-      "Gece ışıkları parlıyor ✨"
+      "We'll see it up close on Dec 19! 🗼",
+      "Night lights are sparkling ✨"
     ]
   },
 
   shootingStarNotes: [
-    "🌠 Dilek Yakalandı: İyi ki doğdun, iyi ki varsın Mel! ♥",
-    "🌠 Dilek Yakalandı: Seninle her yer Grand Line gibi macera! 👒",
-    "🌠 Dilek Yakalandı: Tokyo'nun en parlak yıldızı sensin ✨",
-    "🌠 Dilek Yakalandı: 19 Aralık geri sayımı hızlandı! ✈️",
-    "🌠 Dilek Yakalandı: Gülüşün bütün geceyi aydınlatıyor 💛",
-    "🌠 Dilek Yakalandı: Birlikte nice yeni rotalara & anılara! 🗼",
-    "🌠 Dilek Yakalandı: Kalbim seni her evrende seçer ⚡♥",
-    "🌠 Dilek Yakalandı: Bugün dilediğin her şey gerçek olsun! ✨"
+    "🌠 Wish Caught: Happy birthday, I'm so glad I have you, Marry! ♥",
+    "🌠 Wish Caught: Every place with you feels like an adventure on the Grand Line! 👒",
+    "🌠 Wish Caught: You're the brightest star in Tokyo ✨",
+    "🌠 Wish Caught: The countdown to December 19 just got faster! ✈️",
+    "🌠 Wish Caught: Your smile lights up the entire night 💛",
+    "🌠 Wish Caught: Here's to many new routes & memories together! 🗼",
+    "🌠 Wish Caught: My heart chooses you in every universe ⚡♥",
+    "🌠 Wish Caught: May every wish you make today come true! ✨"
   ],
 
   characterDialogues: {
-    melSolo: [
-      "Tokyo gecesi çok güzel parlıyor! ✨",
-      "Bakalım sıradaki yıldızda hangi anımız var? 🌟",
-      "19 Aralık çabuk gelsin artık... ✈️",
-      "Canım sıcak bir ramen çekti sanki 🍜",
-      "Hasır Şapka takımyıldızını tamamlayacağım! 👒",
-      "Poké Center'daki Pikachu çok tatlı ⚡"
+    marrySolo: [
+      "The Tokyo night is sparkling so beautifully! ✨",
+      "I wonder which memory is hiding in the next star? 🌟",
+      "I wish December 19 would hurry up and get here... ✈️",
+      "I kind of feel like having a bowl of hot ramen 🍜",
+      "I'm going to complete the Straw Hat constellation! 👒",
+      "That Pikachu in the Poké Center is so cute ⚡"
     ],
-    melWithBaran: [
-      "Sonunda geldin Baran! ♥",
-      "Tokyo'yu birlikte gezmek çok güzel ✨",
-      "Hadi sıradaki yıldızı birlikte izleyelim 🌟",
-      "Kuponlarımı akıllıca kullanacağım 🎟️😉",
-      "Ramen ısmarlıyorsun değil mi? 🍜♥"
+    marryWithBarry: [
+      "You're finally here, Barry! ♥",
+      "Exploring Tokyo together is the best ✨",
+      "Let's watch the next star together 🌟",
+      "I'm going to use my coupons wisely 🎟️😉",
+      "You're treating me to ramen, right? 🍜♥"
     ],
-    baran: [
-      "İyi ki doğdun güzelim! ♥",
-      "Haneda'dan iner inmez yanına koştum ✈️",
-      "Sen nereye istersen rotamız orası! 🗺️",
-      "Gachapon'dan sana altın rozet çıkaracağım 👒",
-      "Seninle Tokyo'da olmak en güzel hayaldi ✨"
+    barry: [
+      "Happy birthday, gorgeous! ♥",
+      "I ran straight to you as soon as I landed at Haneda ✈️",
+      "Wherever you want to go, that's our route! 🗺️",
+      "I'll win you the golden pin from the Gachapon 👒",
+      "Being in Tokyo with you was my biggest dream ✨"
     ]
   }
 };
 
 /* ============================================================================
-   KUSURSUZ ARKA PLAN, BOŞLUK VE KENAR HALO TEMİZLEYİCİ
+   SHOE-SAFE & EYE-SAFE SPRITE BACKGROUND & HALO CLEANER
    ============================================================================ */
 let transparentSpriteCanvas = null;
 const spriteBounds = {};
@@ -616,33 +616,50 @@ function buildTransparentSpriteCanvas(img) {
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return min >= 224 && (max - min) <= 22;
+    return min >= 230 && (max - min) <= 18;
   };
 
-  /* 1. AŞAMA: Dış kenarlardan ve her sprite hücresinin çerçeve sınırından flood-fill ile
-     ana arka planı temizle (ayakkabı içi ve göz akları kendi koyu dış konturları ile korunur) */
+  const isDarkOutline = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return false;
+    const idx = (y * w + x) * 4;
+    if (data[idx + 3] === 0) return false;
+    const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+    return lum < 175;
+  };
+
+  /* Prevents outer flood-fill from squeezing through 1px diagonal pixel-art outline corners into white boots/eyes */
+  const isOutlinePinch = (x, y) => {
+    const hPinch = isDarkOutline(x - 1, y) && isDarkOutline(x + 1, y);
+    const vPinch = isDarkOutline(x, y - 1) && isDarkOutline(x, y + 1);
+    const d1Pinch = isDarkOutline(x - 1, y - 1) && isDarkOutline(x + 1, y + 1);
+    const d2Pinch = isDarkOutline(x + 1, y - 1) && isDarkOutline(x - 1, y + 1);
+    return hPinch || vPinch || d1Pinch || d2Pinch;
+  };
+
+  /* STAGE 1: Outer flood-fill from canvas borders and each sprite cell border */
   const visited = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0;
   let tail = 0;
 
-  const pushIfBg = (x, y) => {
+  const pushIfBg = (x, y, allowPinch = false) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     const pos = y * w + x;
     if (visited[pos]) return;
     if (isBgPixel(pos * 4)) {
+      if (!allowPinch && isOutlinePinch(x, y)) return;
       visited[pos] = 1;
       queue[tail++] = pos;
     }
   };
 
   for (let x = 0; x < w; x++) {
-    pushIfBg(x, 0);
-    pushIfBg(x, h - 1);
+    pushIfBg(x, 0, true);
+    pushIfBg(x, h - 1, true);
   }
   for (let y = 0; y < h; y++) {
-    pushIfBg(0, y);
-    pushIfBg(w - 1, y);
+    pushIfBg(0, y, true);
+    pushIfBg(w - 1, y, true);
   }
 
   for (const r of Object.values(CONFIG.spriteRects)) {
@@ -651,12 +668,12 @@ function buildTransparentSpriteCanvas(img) {
     const ex = Math.min(w - 1, Math.round((r.rx + r.rw) * w));
     const ey = Math.min(h - 1, Math.round((r.ry + r.rh) * h));
     for (let x = sx; x <= ex; x++) {
-      pushIfBg(x, sy);
-      pushIfBg(x, ey);
+      pushIfBg(x, sy, true);
+      pushIfBg(x, ey, true);
     }
     for (let y = sy; y <= ey; y++) {
-      pushIfBg(sx, y);
-      pushIfBg(ex, y);
+      pushIfBg(sx, y, true);
+      pushIfBg(ex, y, true);
     }
   }
 
@@ -665,14 +682,14 @@ function buildTransparentSpriteCanvas(img) {
     data[pos * 4 + 3] = 0;
     const x = pos % w;
     const y = (pos - x) / w;
-    pushIfBg(x + 1, y);
-    pushIfBg(x - 1, y);
-    pushIfBg(x, y + 1);
-    pushIfBg(x, y - 1);
+    pushIfBg(x + 1, y, false);
+    pushIfBg(x - 1, y, false);
+    pushIfBg(x, y + 1, false);
+    pushIfBg(x, y - 1, false);
   }
 
-  /* 2. AŞAMA: Kapalı kalan iç arka plan boşluklarını (bacak arası, kol-gövde arası,
-     bank sırtlık ve ayak araları) göz aklarına ve ayakkabı dolgusuna dokunmadan temizle */
+  /* STAGE 2: Clean enclosed background cavities (between bench slats, bench legs, arms)
+     while strictly keeping white shoes/boots and eye whites completely solid */
   const isCavityWhite = (idx) => {
     if (data[idx + 3] === 0) return false;
     const r = data[idx];
@@ -680,7 +697,7 @@ function buildTransparentSpriteCanvas(img) {
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return min >= 220 && (max - min) <= 24;
+    return min >= 224 && (max - min) <= 22;
   };
 
   const cavityVisited = new Uint8Array(w * h);
@@ -691,7 +708,6 @@ function buildTransparentSpriteCanvas(img) {
     const ex = Math.min(w - 1, Math.round((r.rx + r.rw) * w));
     const ey = Math.min(h - 1, Math.round((r.ry + r.rh) * h));
 
-    /* Hücre içindeki karakter/bank yüksekliğini bul */
     let objMinY = ey;
     let objMaxY = sy;
     for (let py = sy; py <= ey; py++) {
@@ -706,7 +722,8 @@ function buildTransparentSpriteCanvas(img) {
       }
     }
     const objH = Math.max(1, objMaxY - objMinY);
-    const headLimitY = objMinY + objH * (r.isBench ? 0.34 : 0.46);
+    const headLimitY = objMinY + objH * (r.isBench ? 0.36 : 0.48);
+    const shoeTopY = objMinY + objH * (r.isBench ? 0.62 : 0.58);
 
     for (let py = sy; py <= ey; py++) {
       for (let px = sx; px <= ex; px++) {
@@ -718,13 +735,16 @@ function buildTransparentSpriteCanvas(img) {
         let ptr = 0;
         let touchesTransparent = false;
         let touchesSkin = false;
-        let minY = py;
-        let maxY = py;
+        let touchesWood = false;
+        let minX = px, maxX = px;
+        let minY = py, maxY = py;
 
         while (ptr < cluster.length) {
           const cur = cluster[ptr++];
           const cx = cur % w;
           const cy = (cur - cx) / w;
+          if (cx < minX) minX = cx;
+          if (cx > maxX) maxX = cx;
           if (cy < minY) minY = cy;
           if (cy > maxY) maxY = cy;
 
@@ -751,21 +771,24 @@ function buildTransparentSpriteCanvas(img) {
               const nr = data[nIdx];
               const ng = data[nIdx + 1];
               const nb = data[nIdx + 2];
-              /* Sıcak ten rengi kontrolü */
-              if (nr > 140 && ng > 95 && (nr - nb) >= 26) {
+              /* Warm skin tone */
+              if (nr > 155 && ng > 105 && (nr - nb) >= 28) {
                 touchesSkin = true;
+              }
+              /* Warm bench wood tone */
+              if (nr >= 95 && nr <= 195 && ng >= 50 && ng <= 135 && nb <= 85 && (nr - nb) >= 35) {
+                touchesWood = true;
               }
             }
           }
         }
 
-        const isEyeLike = (maxY <= headLimitY) && (cluster.length <= 20) && !touchesTransparent;
-        if (isEyeLike) continue;
+        const clusterW = maxX - minX + 1;
+        const isEyeWhite = !touchesTransparent && (maxY <= headLimitY);
+        const isShoeInterior = !touchesTransparent && !touchesSkin && !touchesWood
+          && (minY >= shoeTopY) && (clusterW <= (ex - sx) * 0.34);
 
-        const isTinyShoeInside = !r.isBench && !touchesTransparent && !touchesSkin && cluster.length <= 42;
-        const isBenchTinyShoe = r.isBench && !touchesTransparent && !touchesSkin && cluster.length <= 12 && (minY > objMinY + objH * 0.62);
-
-        if (touchesTransparent || touchesSkin || (!isTinyShoeInside && !isBenchTinyShoe)) {
+        if (!isEyeWhite && !isShoeInterior) {
           for (const p of cluster) {
             data[p * 4 + 3] = 0;
           }
@@ -774,7 +797,7 @@ function buildTransparentSpriteCanvas(img) {
     }
   }
 
-  /* 3. AŞAMA: Dış kenar halo ve anti-aliasing saçaklarını arındır */
+  /* STAGE 3: Single-pass outer halo cleanup (never touches enclosed shoes or eyes) */
   const hasTransparentNeighbor = (x, y) => {
     if (x > 0 && data[(y * w + (x - 1)) * 4 + 3] === 0) return true;
     if (x < w - 1 && data[(y * w + (x + 1)) * 4 + 3] === 0) return true;
@@ -783,33 +806,30 @@ function buildTransparentSpriteCanvas(img) {
     return false;
   };
 
-  for (let pass = 0; pass < 2; pass++) {
-    const toErase = [];
-    for (let y = 1; y < h - 1; y++) {
-      const row = y * w;
-      for (let x = 1; x < w - 1; x++) {
-        const idx = (row + x) * 4;
-        if (data[idx + 3] === 0) continue;
-        if (!hasTransparentNeighbor(x, y)) continue;
+  const toErase = [];
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const idx = (row + x) * 4;
+      if (data[idx + 3] === 0) continue;
+      if (!hasTransparentNeighbor(x, y)) continue;
 
-        const r = data[idx];
-        const g = data[idx + 1];
-        const b = data[idx + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const warmDiff = r - b;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const warmDiff = r - b;
 
-        if (lum >= 188 && warmDiff <= 22) {
-          toErase.push(idx);
-        }
+      if (lum >= 204 && warmDiff <= 18) {
+        toErase.push(idx);
       }
     }
-    if (toErase.length === 0) break;
-    for (const idx of toErase) {
-      data[idx + 3] = 0;
-    }
+  }
+  for (const idx of toErase) {
+    data[idx + 3] = 0;
   }
 
-  /* En dış 1 piksellik sınırdaki açık beyaz renk bulaşmasını gider */
+  /* Edge color decontamination on outermost 1px rim */
   for (let y = 1; y < h - 1; y++) {
     const row = y * w;
     for (let x = 1; x < w - 1; x++) {
@@ -822,9 +842,9 @@ function buildTransparentSpriteCanvas(img) {
       const b = data[idx + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       if (lum > 118 && (r - b) <= 28) {
-        data[idx]     = Math.max(0, Math.round((r - 255 * 0.28) / 0.72));
-        data[idx + 1] = Math.max(0, Math.round((g - 255 * 0.28) / 0.72));
-        data[idx + 2] = Math.max(0, Math.round((b - 255 * 0.28) / 0.72));
+        data[idx]     = Math.max(0, Math.round((r - 255 * 0.26) / 0.74));
+        data[idx + 1] = Math.max(0, Math.round((g - 255 * 0.26) / 0.74));
+        data[idx + 2] = Math.max(0, Math.round((b - 255 * 0.26) / 0.74));
       }
     }
   }
@@ -1008,7 +1028,7 @@ function drawBenchFromSheet(rectKey, centerX, groundY, targetH) {
 }
 
 /* ============================================================================
-   SÜREKLİ YUKARI SÜZÜLÜP SİLİNEN (FADE-OUT) KALP & YILDIZ PARÇACIK MOTORU
+   FLOATING HEART & STAR PARTICLE ENGINE
    ============================================================================ */
 function spawnFloatingEmote(x, y, mode) {
   let symbol = "♥";
@@ -1072,7 +1092,7 @@ function updateAndDrawFloatingEmotes(dt) {
 }
 
 /* ============================================================================
-   SES & MÜZİK MOTORU
+   SOUND & MUSIC ENGINE
    ============================================================================ */
 let sharedAudioCtx = null;
 
@@ -1147,7 +1167,7 @@ function playInteractionSFX(zoneId) {
 }
 
 /* ============================================================================
-   DURUM YÖNETİMİ & İLERLEME KAYDI
+   STATE MANAGEMENT & PROGRESS STORAGE
    ============================================================================ */
 const STORAGE_STARS_KEY = "mel_bday_stars_v12";
 const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v10";
@@ -1191,18 +1211,18 @@ const state = {
   activeBlobUrls: [],
   activeRevealMediaEl: null,
   revealRunId: 0,
-  mel: {
+  marry: {
     x: 0.45, targetX: 0.45, facing: 1, walking: false, sittingBench: false,
     gazingStar: null, pendingStar: null, pendingZone: null, walkTimer: 0
   },
-  baran: {
+  barry: {
     active: savedDec19Unlocked, x: savedDec19Unlocked ? 0.515 : 1.15, targetX: 0.515,
     facing: -1, walking: false, walkTimer: 0
   },
   characterHitboxes: [],
-  characterDialogueIndex: { mel: 0, baran: 0 },
+  characterDialogueIndex: { marry: 0, barry: 0 },
   shootingStar: null,
-  nextShootingStarTimer: 4.5,
+  nextShootingStarTimer: 24 + Math.random() * 10,
   shootingStarNoteIndex: 0,
   airplane: null,
   speechBubbles: [],
@@ -1286,7 +1306,7 @@ function getMainStarScreenPos(star) {
 }
 
 /* ============================================================================
-   KAYAN YILDIZ YAKALAMA MİNİ OYUNU
+   SHOOTING STAR MINI-GAME (RARE & SPECIAL)
    ============================================================================ */
 function spawnShootingStar() {
   const maxSkyY = canvas.height * 0.48;
@@ -1304,7 +1324,7 @@ function spawnShootingStar() {
     endX,
     endY,
     progress: 0,
-    duration: 3.6,
+    duration: 4.1,
     trail: []
   };
 }
@@ -1314,7 +1334,7 @@ function updateAndDrawShootingStar(dt, time) {
     state.nextShootingStarTimer -= dt;
     if (state.nextShootingStarTimer <= 0) {
       spawnShootingStar();
-      state.nextShootingStarTimer = 11 + Math.random() * 6;
+      state.nextShootingStarTimer = 38 + Math.random() * 22;
     }
     return;
   }
@@ -1364,7 +1384,7 @@ function catchShootingStar(ss) {
   const catchX = ss.x;
   const catchY = ss.y;
   state.shootingStar = null;
-  state.nextShootingStarTimer = 10 + Math.random() * 5;
+  state.nextShootingStarTimer = 38 + Math.random() * 22;
 
   playInteractionSFX("shootingStar");
   spawnPropSparks(catchX, catchY, "#ffd460", 16);
@@ -1378,7 +1398,7 @@ function catchShootingStar(ss) {
 }
 
 /* ============================================================================
-   TOKYO SAHNESİ & ETKİLEŞİMLİ BİNALAR
+   TOKYO LANDSCAPE & INTERACTIVE SHOPS
    ============================================================================ */
 function drawRamenStall(x, groundY, time, isMobile) {
   const w = isMobile ? 104 : 136;
@@ -1718,10 +1738,10 @@ function drawTokyoLandscape(time, dt) {
 function triggerAirplaneLanding() {
   const horizonY = canvas.height * 0.62;
   clearPendingStarReveal();
-  state.mel.sittingBench = false;
-  state.mel.gazingStar = null;
-  state.mel.pendingStar = null;
-  state.mel.pendingZone = null;
+  state.marry.sittingBench = false;
+  state.marry.gazingStar = null;
+  state.marry.pendingStar = null;
+  state.marry.pendingZone = null;
 
   playInteractionSFX("airplane");
   state.airplane = {
@@ -1780,13 +1800,13 @@ function updateAndDrawAirplane(dt, time) {
 
   if (t >= 1) {
     spawnPropSparks(ap.endX, ap.endY, "#6be8ff", 18);
-    showSpeechBubble(ap.endX, ap.endY - 14, "Haneda yaklaşması tamam! ✈️", "#6be8ff");
+    showSpeechBubble(ap.endX, ap.endY - 14, "Haneda approach complete! ✈️", "#6be8ff");
     state.airplane = null;
-    state.mel.sittingBench = false;
-    state.baran.active = true;
-    state.baran.x = 1.06;
-    state.baran.walking = true;
-    state.baran.facing = -1;
+    state.marry.sittingBench = false;
+    state.barry.active = true;
+    state.barry.x = 1.06;
+    state.barry.walking = true;
+    state.barry.facing = -1;
   }
 }
 
@@ -1956,32 +1976,32 @@ function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, time) {
   ctx.restore();
 }
 
-function setMelWalkDestination(targetX) {
-  state.mel.targetX = targetX;
-  if (Math.abs(targetX - state.mel.x) > 0.004) {
-    state.mel.sittingBench = false;
-    state.mel.gazingStar = null;
+function setMarryWalkDestination(targetX) {
+  state.marry.targetX = targetX;
+  if (Math.abs(targetX - state.marry.x) > 0.004) {
+    state.marry.sittingBench = false;
+    state.marry.gazingStar = null;
   }
 }
 
 function triggerCharacterDialogue(who) {
   playInteractionSFX("character");
 
-  if (who === "baran") {
-    const list = CONFIG.characterDialogues.baran;
-    const msg = list[state.characterDialogueIndex.baran % list.length];
-    state.characterDialogueIndex.baran++;
-    const bx = state.baran.x * canvas.width;
+  if (who === "barry") {
+    const list = CONFIG.characterDialogues.barry;
+    const msg = list[state.characterDialogueIndex.barry % list.length];
+    state.characterDialogueIndex.barry++;
+    const bx = state.barry.x * canvas.width;
     const by = Math.round(canvas.height * 0.85) - 96;
     spawnPropSparks(bx, by + 18, "#6be8ff", 8);
     showSpeechBubble(bx, by, msg, "#6be8ff", 2.9);
   } else {
-    const list = state.baran.active
-      ? CONFIG.characterDialogues.melWithBaran
-      : CONFIG.characterDialogues.melSolo;
-    const msg = list[state.characterDialogueIndex.mel % list.length];
-    state.characterDialogueIndex.mel++;
-    const mx = state.mel.x * canvas.width;
+    const list = state.barry.active
+      ? CONFIG.characterDialogues.marryWithBarry
+      : CONFIG.characterDialogues.marrySolo;
+    const msg = list[state.characterDialogueIndex.marry % list.length];
+    state.characterDialogueIndex.marry++;
+    const mx = state.marry.x * canvas.width;
     const my = Math.round(canvas.height * 0.85) - 86;
     spawnPropSparks(mx, my + 18, "#ff85a1", 8);
     showSpeechBubble(mx, my, msg, "#ff85a1", 2.9);
@@ -2027,39 +2047,39 @@ function updateAndRender(time) {
   updateAndDrawAirplane(dt, time);
 
   const walkSpeed = 0.17;
-  const dx = state.mel.targetX - state.mel.x;
+  const dx = state.marry.targetX - state.marry.x;
 
   if (Math.abs(dx) > 0.004) {
-    state.mel.walking = true;
-    state.mel.sittingBench = false;
-    state.mel.gazingStar = null;
-    state.mel.facing = dx > 0 ? 1 : -1;
-    state.mel.walkTimer += dt;
-    state.mel.x += Math.sign(dx) * Math.min(Math.abs(dx), walkSpeed * dt);
+    state.marry.walking = true;
+    state.marry.sittingBench = false;
+    state.marry.gazingStar = null;
+    state.marry.facing = dx > 0 ? 1 : -1;
+    state.marry.walkTimer += dt;
+    state.marry.x += Math.sign(dx) * Math.min(Math.abs(dx), walkSpeed * dt);
   } else {
-    state.mel.x = state.mel.targetX;
-    if (state.mel.walking) {
-      state.mel.walking = false;
-      state.mel.walkTimer = 0;
+    state.marry.x = state.marry.targetX;
+    if (state.marry.walking) {
+      state.marry.walking = false;
+      state.marry.walkTimer = 0;
 
-      if (state.mel.pendingZone) {
-        const zoneToTrigger = state.mel.pendingZone;
-        state.mel.pendingZone = null;
+      if (state.marry.pendingZone) {
+        const zoneToTrigger = state.marry.pendingZone;
+        state.marry.pendingZone = null;
         triggerZoneEffect(zoneToTrigger);
-      } else if (state.mel.pendingStar) {
-        const starToWatch = state.mel.pendingStar;
-        state.mel.pendingStar = null;
-        if (state.baran.active) {
+      } else if (state.marry.pendingStar) {
+        const starToWatch = state.marry.pendingStar;
+        state.marry.pendingStar = null;
+        if (state.barry.active) {
           pickNextCoupleBenchMode();
         }
-        state.mel.sittingBench = true;
-        state.mel.gazingStar = starToWatch;
+        state.marry.sittingBench = true;
+        state.marry.gazingStar = starToWatch;
 
         const targetPos = starToWatch.category === "main"
           ? getMainStarScreenPos(starToWatch)
           : { x: starToWatch.x * canvas.width, y: starToWatch.y * canvas.height };
 
-        spawnStardust(targetPos.x, targetPos.y, state.mel.x * canvas.width, promenadeY - 36);
+        spawnStardust(targetPos.x, targetPos.y, state.marry.x * canvas.width, promenadeY - 36);
 
         clearPendingStarReveal();
         state.starRevealTimer = setTimeout(() => {
@@ -2070,38 +2090,38 @@ function updateAndRender(time) {
     }
   }
 
-  if (state.baran.active) {
+  if (state.barry.active) {
     const spacing = canvas.width < 500 ? 0.088 : 0.056;
-    const prevBaranX = state.baran.x;
+    const prevBarryX = state.barry.x;
 
     let desiredOffset;
-    if (state.mel.walking) {
-      desiredOffset = -state.mel.facing * spacing;
+    if (state.marry.walking) {
+      desiredOffset = -state.marry.facing * spacing;
     } else {
-      desiredOffset = state.mel.x > 0.82 ? -spacing : spacing;
+      desiredOffset = state.marry.x > 0.82 ? -spacing : spacing;
     }
 
-    state.baran.targetX = Math.max(0.10, Math.min(0.90, state.mel.x + desiredOffset));
-    const bdx = state.baran.targetX - state.baran.x;
+    state.barry.targetX = Math.max(0.10, Math.min(0.90, state.marry.x + desiredOffset));
+    const bdx = state.barry.targetX - state.barry.x;
     const dist = Math.abs(bdx);
 
     if (dist > 0.002) {
-      const baranSpeed = dist > 0.20 ? 0.25 : walkSpeed;
-      state.baran.x += Math.sign(bdx) * Math.min(dist, baranSpeed * dt);
+      const barrySpeed = dist > 0.20 ? 0.25 : walkSpeed;
+      state.barry.x += Math.sign(bdx) * Math.min(dist, barrySpeed * dt);
     } else {
-      state.baran.x = state.baran.targetX;
+      state.barry.x = state.barry.targetX;
     }
 
-    const actualMove = state.baran.x - prevBaranX;
+    const actualMove = state.barry.x - prevBarryX;
     if (Math.abs(actualMove) > 0.00008) {
-      state.baran.walking = true;
-      state.baran.facing = actualMove > 0 ? 1 : -1;
-      state.baran.walkTimer += dt;
+      state.barry.walking = true;
+      state.barry.facing = actualMove > 0 ? 1 : -1;
+      state.barry.walkTimer += dt;
     } else {
-      state.baran.walking = false;
-      state.baran.walkTimer = 0;
-      if (!state.mel.walking) {
-        state.baran.facing = state.mel.x < state.baran.x ? -1 : 1;
+      state.barry.walking = false;
+      state.barry.walkTimer = 0;
+      if (!state.marry.walking) {
+        state.barry.facing = state.marry.x < state.barry.x ? -1 : 1;
       }
     }
   }
@@ -2109,18 +2129,18 @@ function updateAndRender(time) {
   updateAndDrawStardust(promenadeY);
   updateAndDrawPropSparks(dt);
 
-  const melH = canvas.width < 500 ? 76 : 90;
-  const baranH = Math.round(melH * 1.11);
-  const coupleStandH = Math.round(melH * 1.09);
-  const breathBob = !state.mel.walking && Math.floor(time / 550) % 2 === 0 ? 2 : 0;
+  const marryH = canvas.width < 500 ? 76 : 90;
+  const barryH = Math.round(marryH * 1.11);
+  const coupleStandH = Math.round(marryH * 1.09);
+  const breathBob = !state.marry.walking && Math.floor(time / 550) % 2 === 0 ? 2 : 0;
 
-  const melDrawX = state.mel.x * canvas.width;
-  const melDrawY = groundLineY + breathBob;
+  const marryDrawX = state.marry.x * canvas.width;
+  const marryDrawY = groundLineY + breathBob;
 
-  const isSeatedTogether = state.baran.active && state.mel.sittingBench && !state.mel.walking && !state.baran.walking;
-  const isSeatedSolo = !state.baran.active && state.mel.sittingBench && !state.mel.walking;
-  const isStandingTogether = state.baran.active && !state.mel.sittingBench && !state.mel.walking && !state.baran.walking
-    && Math.abs(state.mel.x - state.baran.x) < 0.16;
+  const isSeatedTogether = state.barry.active && state.marry.sittingBench && !state.marry.walking && !state.barry.walking;
+  const isSeatedSolo = !state.barry.active && state.marry.sittingBench && !state.marry.walking;
+  const isStandingTogether = state.barry.active && !state.marry.sittingBench && !state.marry.walking && !state.barry.walking
+    && Math.abs(state.marry.x - state.barry.x) < 0.16;
   const hasHoldingHandsSprite = Boolean(
     transparentSpriteCanvas &&
     spriteBounds.coupleHoldingHands &&
@@ -2131,67 +2151,67 @@ function updateAndRender(time) {
   let emoteOrigin = null;
 
   if (isSeatedTogether) {
-    const baranDrawX = state.baran.x * canvas.width;
-    const midX = (melDrawX + baranDrawX) / 2;
+    const barryDrawX = state.barry.x * canvas.width;
+    const midX = (marryDrawX + barryDrawX) / 2;
     const benchKey = state.coupleBenchMode === "kiss"
       ? "benchKiss"
       : (state.coupleBenchMode === "smile" ? "benchSmile" : "benchGaze");
-    const box = drawBenchFromSheet(benchKey, midX, groundLineY, melH);
+    const box = drawBenchFromSheet(benchKey, midX, groundLineY, marryH);
     emoteOrigin = { x: midX, y: box.topY - 4, mode: state.coupleBenchMode };
 
     state.characterHitboxes.push(
-      { who: "mel",   x: box.leftX, y: box.topY, w: midX - box.leftX, h: box.bottomY - box.topY },
-      { who: "baran", x: midX,      y: box.topY, w: box.rightX - midX, h: box.bottomY - box.topY }
+      { who: "marry", x: box.leftX, y: box.topY, w: midX - box.leftX, h: box.bottomY - box.topY },
+      { who: "barry", x: midX,      y: box.topY, w: box.rightX - midX, h: box.bottomY - box.topY }
     );
   } else if (isSeatedSolo) {
-    const box = drawBenchFromSheet("melSoloBench", melDrawX, groundLineY, melH);
-    emoteOrigin = { x: melDrawX, y: box.topY - 4, mode: "solo" };
+    const box = drawBenchFromSheet("melSoloBench", marryDrawX, groundLineY, marryH);
+    emoteOrigin = { x: marryDrawX, y: box.topY - 4, mode: "solo" };
 
     state.characterHitboxes.push({
-      who: "mel", x: box.leftX, y: box.topY, w: box.rightX - box.leftX, h: box.bottomY - box.topY
+      who: "marry", x: box.leftX, y: box.topY, w: box.rightX - box.leftX, h: box.bottomY - box.topY
     });
   } else if (isStandingTogether && hasHoldingHandsSprite) {
-    const baranDrawX = state.baran.x * canvas.width;
-    const midX = (melDrawX + baranDrawX) / 2;
-    const box = drawSheetFrame("coupleHoldingHands", midX, melDrawY, coupleStandH);
+    const barryDrawX = state.barry.x * canvas.width;
+    const midX = (marryDrawX + barryDrawX) / 2;
+    const box = drawSheetFrame("coupleHoldingHands", midX, marryDrawY, coupleStandH);
     emoteOrigin = { x: midX, y: box.topY - 4, mode: "standing" };
 
     state.characterHitboxes.push(
-      { who: "mel",   x: box.leftX, y: box.topY, w: midX - box.leftX, h: box.bottomY - box.topY },
-      { who: "baran", x: midX,      y: box.topY, w: box.rightX - midX, h: box.bottomY - box.topY }
+      { who: "marry", x: box.leftX, y: box.topY, w: midX - box.leftX, h: box.bottomY - box.topY },
+      { who: "barry", x: midX,      y: box.topY, w: box.rightX - midX, h: box.bottomY - box.topY }
     );
   } else {
-    const melStepIdx = Math.floor(state.mel.walkTimer * 6.5) % 4;
-    const melLeftCycle = ["melWalkLeftA", "melIdleLeft", "melWalkLeftB", "melIdleLeft"];
-    const melRightCycle = ["melWalkRightA", "melIdleRight", "melWalkRightB", "melIdleRight"];
-    const melKey = state.mel.walking
-      ? (state.mel.facing === 1 ? melRightCycle[melStepIdx] : melLeftCycle[melStepIdx])
+    const marryStepIdx = Math.floor(state.marry.walkTimer * 6.5) % 4;
+    const marryLeftCycle = ["melWalkLeftA", "melIdleLeft", "melWalkLeftB", "melIdleLeft"];
+    const marryRightCycle = ["melWalkRightA", "melIdleRight", "melWalkRightB", "melIdleRight"];
+    const marryKey = state.marry.walking
+      ? (state.marry.facing === 1 ? marryRightCycle[marryStepIdx] : marryLeftCycle[marryStepIdx])
       : "melIdleFront";
-    const melStepBob = state.mel.walking && (melStepIdx === 0 || melStepIdx === 2) ? -2 : 0;
+    const marryStepBob = state.marry.walking && (marryStepIdx === 0 || marryStepIdx === 2) ? -2 : 0;
 
-    const melBox = drawSheetFrame(melKey, melDrawX, melDrawY + melStepBob, melH);
+    const marryBox = drawSheetFrame(marryKey, marryDrawX, marryDrawY + marryStepBob, marryH);
     state.characterHitboxes.push({
-      who: "mel", x: melBox.leftX, y: melBox.topY, w: melBox.rightX - melBox.leftX, h: melBox.bottomY - melBox.topY
+      who: "marry", x: marryBox.leftX, y: marryBox.topY, w: marryBox.rightX - marryBox.leftX, h: marryBox.bottomY - marryBox.topY
     });
 
-    if (state.baran.active) {
-      const baranStepIdx = Math.floor(state.baran.walkTimer * 6.5) % 4;
-      const baranLeftCycle = ["baranWalkLeftA", "baranIdleLeft", "baranWalkLeftB", "baranIdleLeft"];
-      const baranRightCycle = ["baranWalkRightA", "baranIdleRight", "baranWalkRightB", "baranIdleRight"];
-      const baranKey = state.baran.walking
-        ? (state.baran.facing === 1 ? baranRightCycle[baranStepIdx] : baranLeftCycle[baranStepIdx])
+    if (state.barry.active) {
+      const barryStepIdx = Math.floor(state.barry.walkTimer * 6.5) % 4;
+      const barryLeftCycle = ["baranWalkLeftA", "baranIdleLeft", "baranWalkLeftB", "baranIdleLeft"];
+      const barryRightCycle = ["baranWalkRightA", "baranIdleRight", "baranWalkRightB", "baranIdleRight"];
+      const barryKey = state.barry.walking
+        ? (state.barry.facing === 1 ? barryRightCycle[barryStepIdx] : barryLeftCycle[barryStepIdx])
         : "baranIdleFront";
-      const baranStepBob = state.baran.walking && (baranStepIdx === 0 || baranStepIdx === 2) ? -2 : 0;
-      const baranDrawX = state.baran.x * canvas.width;
+      const barryStepBob = state.barry.walking && (barryStepIdx === 0 || barryStepIdx === 2) ? -2 : 0;
+      const barryDrawX = state.barry.x * canvas.width;
 
-      const baranBox = drawSheetFrame(baranKey, baranDrawX, melDrawY + baranStepBob, baranH);
+      const barryBox = drawSheetFrame(barryKey, barryDrawX, marryDrawY + barryStepBob, barryH);
       state.characterHitboxes.push({
-        who: "baran", x: baranBox.leftX, y: baranBox.topY, w: baranBox.rightX - baranBox.leftX, h: baranBox.bottomY - baranBox.topY
+        who: "barry", x: barryBox.leftX, y: barryBox.topY, w: barryBox.rightX - barryBox.leftX, h: barryBox.bottomY - barryBox.topY
       });
 
       if (isStandingTogether) {
-        const midX = (melDrawX + baranDrawX) / 2;
-        emoteOrigin = { x: midX, y: groundLineY - baranH - 4, mode: "standing" };
+        const midX = (marryDrawX + barryDrawX) / 2;
+        emoteOrigin = { x: midX, y: groundLineY - barryH - 4, mode: "standing" };
       }
     }
   }
@@ -2213,7 +2233,7 @@ function updateAndRender(time) {
 requestAnimationFrame(updateAndRender);
 
 /* ============================================================================
-   YILDIZ TOZU & ETKİLEŞİM YÖNETİMİ
+   STARDUST & INTERACTION HANDLERS
    ============================================================================ */
 function spawnStardust(starX, starY, targetX, targetY) {
   for (let i = 0; i < 28; i++) {
@@ -2269,41 +2289,41 @@ function triggerZoneEffect(zone) {
 function queueBuildingInteraction(zone) {
   clearPendingStarReveal();
   const targetX = Math.max(0.10, Math.min(0.90, zone.walkTargetX));
-  state.mel.pendingStar = null;
+  state.marry.pendingStar = null;
 
-  if (Math.abs(state.mel.x - targetX) <= 0.018 && !state.mel.walking) {
-    state.mel.pendingZone = null;
+  if (Math.abs(state.marry.x - targetX) <= 0.018 && !state.marry.walking) {
+    state.marry.pendingZone = null;
     triggerZoneEffect(zone);
   } else {
-    setMelWalkDestination(targetX);
-    state.mel.pendingZone = zone;
+    setMarryWalkDestination(targetX);
+    state.marry.pendingZone = zone;
   }
 }
 
 function startStarInteraction(starObj, targetX, promenadeY) {
   clearPendingStarReveal();
-  state.mel.pendingZone = null;
+  state.marry.pendingZone = null;
 
-  if (Math.abs(state.mel.x - targetX) <= 0.015 && !state.mel.walking) {
-    state.mel.pendingStar = null;
-    if (state.baran.active) {
+  if (Math.abs(state.marry.x - targetX) <= 0.015 && !state.marry.walking) {
+    state.marry.pendingStar = null;
+    if (state.barry.active) {
       pickNextCoupleBenchMode();
     }
-    state.mel.sittingBench = true;
-    state.mel.gazingStar = starObj;
+    state.marry.sittingBench = true;
+    state.marry.gazingStar = starObj;
 
     const targetPos = starObj.category === "main"
       ? getMainStarScreenPos(starObj)
       : { x: starObj.x * canvas.width, y: starObj.y * canvas.height };
 
-    spawnStardust(targetPos.x, targetPos.y, state.mel.x * canvas.width, promenadeY - 36);
+    spawnStardust(targetPos.x, targetPos.y, state.marry.x * canvas.width, promenadeY - 36);
     state.starRevealTimer = setTimeout(() => {
       state.starRevealTimer = null;
       openStarModal(starObj);
     }, 900);
   } else {
-    setMelWalkDestination(targetX);
-    state.mel.pendingStar = starObj;
+    setMarryWalkDestination(targetX);
+    state.marry.pendingStar = starObj;
   }
 }
 
@@ -2316,7 +2336,7 @@ canvas.addEventListener("click", (e) => {
   const hitRadius = 26;
   const promenadeY = Math.round(canvas.height * 0.85);
 
-  /* 1. Sabit yıldızları kontrol et */
+  /* 1. Constellation & Dec 19 stars */
   let closestTarget = null;
   let minDist = hitRadius;
 
@@ -2352,7 +2372,7 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
-  /* 2. Kayan yıldız yakalama kontrolü */
+  /* 2. Shooting star catch */
   if (state.shootingStar) {
     const ss = state.shootingStar;
     let caught = Math.hypot(clickX - ss.x, clickY - ss.y) <= 38;
@@ -2370,7 +2390,7 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 3. Mel veya Baran karakterine dokunma kontrolü */
+  /* 3. Tap on Marry or Barry */
   for (const hb of state.characterHitboxes) {
     if (
       clickX >= hb.x - 6 &&
@@ -2383,7 +2403,7 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 4. Tokyo dükkanları & Tokyo Tower kontrolü */
+  /* 4. Tokyo shops & Tokyo Tower */
   for (const zone of state.interactiveZones) {
     if (clickX >= zone.x && clickX <= zone.x + zone.w && clickY >= zone.y && clickY <= zone.y + zone.h) {
       queueBuildingInteraction(zone);
@@ -2391,17 +2411,17 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 5. Sahil yolunda yürüme */
+  /* 5. Walk along the promenade */
   if (clickY > canvas.height * 0.62) {
     clearPendingStarReveal();
-    setMelWalkDestination(Math.max(0.12, Math.min(0.88, clickX / canvas.width)));
-    state.mel.pendingStar = null;
-    state.mel.pendingZone = null;
+    setMarryWalkDestination(Math.max(0.12, Math.min(0.88, clickX / canvas.width)));
+    state.marry.pendingStar = null;
+    state.marry.pendingZone = null;
   }
 });
 
 /* ============================================================================
-   MODAL, PİKSELDEN HD'YE GEÇİŞ EFEKTİ, ANINDA STREAMING VİDEO & POLAROID NOT
+   MODAL, PIXEL-TO-HD REVEAL, STREAMING VIDEO & POLAROID NOTES
    ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
@@ -2656,11 +2676,11 @@ function openStarModal(star) {
     photoFrame.style.display = "none";
 
     if (!state.dec19Unlocked) {
-      modalText.textContent = "Bu yıldız 19 Aralık 2026'da Tokyo'da kavuştuğumuzda açılacak! Gizli kodu girerek test edebilirsin.";
+      modalText.textContent = "This star will unlock when we reunite in Tokyo on December 19, 2026! You can enter the secret code to preview it.";
       customContentArea.innerHTML = `
         <div class="unlock-box">
-          <input type="password" id="secretCodeInput" class="unlock-input" placeholder="Gizli kod..." maxlength="8" />
-          <button class="btn" id="unlockSubmitBtn">Kilidi Aç</button>
+          <input type="password" id="secretCodeInput" class="unlock-input" placeholder="Secret code..." maxlength="8" />
+          <button class="btn" id="unlockSubmitBtn">Unlock</button>
         </div>
       `;
       document.getElementById("unlockSubmitBtn").onclick = () => {
@@ -2676,7 +2696,7 @@ function openStarModal(star) {
           closeStarModal();
           triggerAirplaneLanding();
         } else {
-          alert("Kod yanlış ✨");
+          alert("Wrong code ✨");
         }
       };
     } else {
@@ -2699,12 +2719,12 @@ function openStarModal(star) {
 function closeStarModal() {
   starModal.classList.remove("open");
   resetStarMediaElements();
-  state.mel.gazingStar = null;
+  state.marry.gazingStar = null;
 }
 
 function renderUnlockedDec19Content(star) {
   if (star.type === "gift") {
-    modalText.textContent = "Artık Tokyo'dayız! Bavulumdaki özel sürpriz Nerima'da açılacak.";
+    modalText.textContent = "We're finally in Tokyo! The special surprise in my suitcase will be opened in Nerima.";
     customContentArea.innerHTML = `
       <div class="gift-silhouette">
         <svg width="84" height="84" viewBox="0 0 100 100">
@@ -2715,21 +2735,21 @@ function renderUnlockedDec19Content(star) {
       </div>
     `;
   } else if (star.type === "polaroid") {
-    modalText.textContent = "Tokyo'da ilk buluştuğumuz gün çektiğimiz fotoğrafı yükleyip altına kendi anı notunu yazabilirsin.";
+    modalText.textContent = "Upload the photo we take on the day we first meet in Tokyo and write your own memory note underneath.";
     const imgHtml = state.reunionPhotoDataUrl
-      ? `<img src="${state.reunionPhotoDataUrl}" alt="Tokyo Kavuşma Fotoğrafı" />`
-      : `<span style="padding:24px;">[ 19.12.2026 — İLK BULUŞMA FOTOĞRAFI ]</span>`;
+      ? `<img src="${state.reunionPhotoDataUrl}" alt="Tokyo Reunion Photo" />`
+      : `<span style="padding:24px;">[ 19.12.2026 — FIRST REUNION PHOTO ]</span>`;
 
     const captionDisplay = state.reunionNote
       ? escapeHtml(state.reunionNote)
-      : "Tokyo Kavuşma Anı ♥";
+      : "Tokyo Reunion Memory ♥";
 
     customContentArea.innerHTML = `
       <div class="polaroid-card">
         <div class="polaroid-slot">${imgHtml}</div>
-        <div class="polaroid-caption-area" id="polaroidCaptionTrigger" title="Not yazmak için dokun">
+        <div class="polaroid-caption-area" id="polaroidCaptionTrigger" title="Tap to write a note">
           <div class="polaroid-note-text">${captionDisplay}</div>
-          <div class="polaroid-sub-hint">19.12.2026 • Tokyo — ✏️ Not yazmak için dokun</div>
+          <div class="polaroid-sub-hint">19.12.2026 • Tokyo — ✏️ Tap to write a note</div>
         </div>
       </div>
 
@@ -2739,19 +2759,19 @@ function renderUnlockedDec19Content(star) {
           id="polaroidNoteInput"
           class="polaroid-note-input"
           maxlength="140"
-          placeholder="Bu ana özel bir not bırak... (örn. İlk bakışımız ♥)"
+          placeholder="Leave a note for this moment... (e.g. Our first glance ♥)"
           value="${escapeHtml(state.reunionNote)}"
         />
         <div style="display:flex; gap:8px; justify-content:flex-end;">
-          <button class="btn" id="cancelPolaroidNoteBtn">İptal</button>
-          <button class="btn" id="savePolaroidNoteBtn">Kaydet ♥</button>
+          <button class="btn" id="cancelPolaroidNoteBtn">Cancel</button>
+          <button class="btn" id="savePolaroidNoteBtn">Save ♥</button>
         </div>
       </div>
 
       <div class="upload-row">
-        <button class="btn" id="pickReunionPhotoBtn">${state.reunionPhotoDataUrl ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle"}</button>
-        <button class="btn" id="editPolaroidNoteBtn">${state.reunionNote ? "✏️ Notu Düzenle" : "✏️ Not Yaz"}</button>
-        ${state.reunionPhotoDataUrl ? `<button class="btn" id="clearReunionPhotoBtn">Fotoğrafı Kaldır</button>` : ""}
+        <button class="btn" id="pickReunionPhotoBtn">${state.reunionPhotoDataUrl ? "Change Photo" : "Upload Photo"}</button>
+        <button class="btn" id="editPolaroidNoteBtn">${state.reunionNote ? "✏️ Edit Note" : "✏️ Write a Note"}</button>
+        ${state.reunionPhotoDataUrl ? `<button class="btn" id="clearReunionPhotoBtn">Remove Photo</button>` : ""}
       </div>
     `;
 
@@ -2795,12 +2815,12 @@ function renderUnlockedDec19Content(star) {
       };
     }
   } else if (star.type === "coupons") {
-    modalText.textContent = "Tokyo gezimiz boyunca istediğin zaman kullanabileceğin 3 özel hak (kullanmak için üzerine dokun):";
+    modalText.textContent = "3 special vouchers you can redeem anytime during our Tokyo trip (tap one to mark it used):";
     const listHtml = CONFIG.coupons.map(c => {
       const isUsed = state.usedCoupons.has(c.id);
       return `
         <div class="coupon-item ${isUsed ? "used" : ""}" data-cid="${c.id}">
-          <h4>${isUsed ? "✓ KULLANILDI — " : "🎟️ "}${c.title}</h4>
+          <h4>${isUsed ? "✓ REDEEMED — " : "🎟️ "}${c.title}</h4>
           <p style="font-size:13px; color:#cfe8ff;">${c.desc}</p>
         </div>
       `;
@@ -2943,11 +2963,11 @@ function drawPlaceholderCard(targetCtx, w, h, starId) {
   targetCtx.fillStyle = "#ffd460";
   targetCtx.font = "bold 22px monospace";
   targetCtx.textAlign = "center";
-  targetCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 16);
+  targetCtx.fillText(`★ STAR #${starId} ★`, w / 2, h / 2 - 16);
   targetCtx.fillStyle = "#dbe6ff";
   targetCtx.font = "13px monospace";
-  targetCtx.fillText("Fotoğraf, GIF veya MP4", w / 2, h / 2 + 14);
-  targetCtx.fillText("eklendiğinde burada oynatılacak", w / 2, h / 2 + 34);
+  targetCtx.fillText("Your photo, GIF, or MP4", w / 2, h / 2 + 14);
+  targetCtx.fillText("will play right here once added", w / 2, h / 2 + 34);
 }
 
 replayPixelBtn.onclick = () => {
@@ -2979,7 +2999,7 @@ function updateHUD() {
   document.getElementById("starCounter").textContent = `★ ${state.discoveredStars.size} / ${total}`;
   if (state.discoveredStars.size === total) {
     document.getElementById("constellationBanner").style.display = "block";
-    document.getElementById("hintBar").textContent = "Hasır Şapka tamamlandı! Sağ üstteki 19.12 yıldızına da göz at ✨";
+    document.getElementById("hintBar").textContent = "Straw Hat completed! Check out the 19.12 star at the top right ✨";
   }
 }
 updateHUD();
@@ -3004,7 +3024,7 @@ function stopSynth() {
 
 musicToggleBtn.onclick = () => {
   state.musicPlaying = !state.musicPlaying;
-  musicToggleBtn.textContent = state.musicPlaying ? "♪ AÇIK" : "♪ MÜZİK";
+  musicToggleBtn.textContent = state.musicPlaying ? "♪ ON" : "♪ MUSIC";
   if (state.musicPlaying) {
     bgMusic.play().catch(() => startFallbackSynth());
   } else {
