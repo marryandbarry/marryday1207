@@ -201,11 +201,28 @@
       position: relative;
     }
 
-    #revealCanvas {
+    #revealCanvas, #revealVideo, #revealGif {
       width: 100%;
       height: 100%;
       display: block;
+    }
+
+    #revealCanvas {
       image-rendering: pixelated;
+    }
+
+    #revealVideo, #revealGif {
+      object-fit: contain;
+      background: #050814;
+    }
+
+    #revealGif.pixel-enter {
+      animation: gifPixelIn 0.85s ease forwards;
+    }
+
+    @keyframes gifPixelIn {
+      0% { filter: blur(10px) contrast(1.4); opacity: 0.35; transform: scale(1.03); }
+      100% { filter: blur(0px) contrast(1); opacity: 1; transform: scale(1); }
     }
 
     .modal-text {
@@ -342,6 +359,8 @@
       </div>
       <div class="photo-frame" id="photoFrame">
         <canvas id="revealCanvas" width="400" height="300"></canvas>
+        <img id="revealGif" alt="Yıldız Anısı" style="display:none;" />
+        <video id="revealVideo" controls loop playsinline style="display:none;"></video>
       </div>
       <div id="customContentArea"></div>
       <p class="modal-text" id="modalText"></p>
@@ -367,36 +386,38 @@ const CONFIG = {
 
   spriteRects: {
     // 1. Satır: Mel Duruş (Ön, Arka, Sağ, Sol) + 5. Slotta Tek Başına Bankta Oturuş
-    melIdleFront:   { rx: 0.048, ry: 0.032, rw: 0.105, rh: 0.145 },
-    melIdleBack:    { rx: 0.178, ry: 0.032, rw: 0.105, rh: 0.145 },
-    melIdleRight:   { rx: 0.312, ry: 0.032, rw: 0.105, rh: 0.145 },
-    melIdleLeft:    { rx: 0.445, ry: 0.032, rw: 0.105, rh: 0.145 },
-    melSoloBench:   { rx: 0.618, ry: 0.032, rw: 0.245, rh: 0.165 },
+    melIdleFront:       { rx: 0.045, ry: 0.032, rw: 0.105, rh: 0.145 },
+    melIdleBack:        { rx: 0.175, ry: 0.032, rw: 0.105, rh: 0.145 },
+    melIdleRight:       { rx: 0.310, ry: 0.032, rw: 0.105, rh: 0.145 },
+    melIdleLeft:        { rx: 0.442, ry: 0.032, rw: 0.105, rh: 0.145 },
+    melSoloBench:       { rx: 0.618, ry: 0.032, rw: 0.245, rh: 0.165, isBench: true },
 
     // 2. Satır: Mel Yürüme (Sol A, Sağ A, Sağ B, Sol B)
-    melWalkLeftA:   { rx: 0.048, ry: 0.185, rw: 0.105, rh: 0.145 },
-    melWalkRightA:  { rx: 0.178, ry: 0.185, rw: 0.105, rh: 0.145 },
-    melWalkRightB:  { rx: 0.312, ry: 0.185, rw: 0.105, rh: 0.145 },
-    melWalkLeftB:   { rx: 0.445, ry: 0.185, rw: 0.105, rh: 0.145 },
+    melWalkLeftA:       { rx: 0.045, ry: 0.185, rw: 0.105, rh: 0.145 },
+    melWalkRightA:      { rx: 0.175, ry: 0.185, rw: 0.105, rh: 0.145 },
+    melWalkRightB:      { rx: 0.310, ry: 0.185, rw: 0.105, rh: 0.145 },
+    melWalkLeftB:       { rx: 0.442, ry: 0.185, rw: 0.105, rh: 0.145 },
 
-    // 3. Satır: Baran Duruş (Ön, Arka, Sağ, Sol)
-    baranIdleFront: { rx: 0.048, ry: 0.340, rw: 0.105, rh: 0.145 },
-    baranIdleBack:  { rx: 0.178, ry: 0.340, rw: 0.105, rh: 0.145 },
-    baranIdleRight: { rx: 0.312, ry: 0.340, rw: 0.105, rh: 0.145 },
-    baranIdleLeft:  { rx: 0.445, ry: 0.340, rw: 0.105, rh: 0.145 },
+    // 3. Satır: Baran Duruş (Ön, Arka, Sağ, Sol) + 5. Slotta Yan Yana El Ele Tutuşma
+    baranIdleFront:     { rx: 0.045, ry: 0.340, rw: 0.105, rh: 0.145 },
+    baranIdleBack:      { rx: 0.175, ry: 0.340, rw: 0.105, rh: 0.145 },
+    baranIdleRight:     { rx: 0.310, ry: 0.340, rw: 0.105, rh: 0.145 },
+    baranIdleLeft:      { rx: 0.442, ry: 0.340, rw: 0.105, rh: 0.145 },
+    coupleHoldingHands: { rx: 0.625, ry: 0.335, rw: 0.220, rh: 0.160 },
 
-    // 4. Satır: Baran Yürüme (Sol A, Sağ A, Sağ B, Sol B)
-    baranWalkLeftA:  { rx: 0.048, ry: 0.504, rw: 0.108, rh: 0.145 },
-    baranWalkRightA: { rx: 0.176, ry: 0.504, rw: 0.105, rh: 0.145 },
-    baranWalkRightB: { rx: 0.310, ry: 0.504, rw: 0.105, rh: 0.145 },
-    baranWalkLeftB:  { rx: 0.445, ry: 0.504, rw: 0.110, rh: 0.145 },
+    // 4. Satır: Baran Yürüme (Sol yönü için 1. kare ve 3. karenin yatay aynalanmış hali kullanılır)
+    baranWalkLeftA:     { rx: 0.045, ry: 0.504, rw: 0.108, rh: 0.145 },
+    baranWalkRightA:    { rx: 0.175, ry: 0.504, rw: 0.105, rh: 0.145 },
+    baranWalkRightB:    { rx: 0.310, ry: 0.504, rw: 0.105, rh: 0.145 },
+    baranWalkLeftB:     { rx: 0.310, ry: 0.504, rw: 0.105, rh: 0.145, flipX: true },
 
     // 5. Satır: Bankta Sarılarak Oturuş (1: Sarılıp Gülümseme, 2: Sarılıp Öpüşme, 3: Sarılıp Omza Yaslanma)
-    benchGaze:      { rx: 0.042, ry: 0.658, rw: 0.258, rh: 0.168 },
-    benchKiss:      { rx: 0.348, ry: 0.658, rw: 0.258, rh: 0.168 },
-    benchSmile:     { rx: 0.654, ry: 0.658, rw: 0.258, rh: 0.168 }
+    benchGaze:          { rx: 0.042, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true },
+    benchKiss:          { rx: 0.348, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true },
+    benchSmile:         { rx: 0.654, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true }
   },
 
+  /* Her yıldız için .jpg/.png/.webp, .gif veya .mp4/.webm dosya yolu verebilirsin */
   mainStars: [
     { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.jpg", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
     { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "2.jpg", text: "Buraya 2. anı notu gelecek." },
@@ -458,7 +479,7 @@ const CONFIG = {
 };
 
 /* ============================================================================
-   ARKA PLAN TEMİZLEYİCİ (YALNIZCA DIŞ KENARLARDAN FLOOD-FILL — DİŞLERİ KORUR)
+   ARKA PLAN TEMİZLEYİCİ (DIŞ KENAR + BANK TAHTASI ARALARI; DİŞLER VE BOTLAR KORUNUR)
    ============================================================================ */
 let transparentSpriteCanvas = null;
 const spriteFootBounds = {};
@@ -475,14 +496,13 @@ function buildTransparentSpriteCanvas(img) {
   const imgData = octx.getImageData(0, 0, w, h);
   const data = imgData.data;
 
-  /* Dış kenarlardan ulaşılabilen beyaz / açık gri arka plan pikselleri */
-  const isBgPixel = (idx) => {
+  const isOuterBgPixel = (idx) => {
     const r = data[idx];
     const g = data[idx + 1];
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return (max - min) <= 14 && min >= 185;
+    return (max - min) <= 14 && min >= 188;
   };
 
   const visited = new Uint8Array(w * h);
@@ -494,13 +514,13 @@ function buildTransparentSpriteCanvas(img) {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     const pos = y * w + x;
     if (visited[pos]) return;
-    if (isBgPixel(pos * 4)) {
+    if (isOuterBgPixel(pos * 4)) {
       visited[pos] = 1;
       queue[tail++] = pos;
     }
   };
 
-  /* Sadece dış çerçeveden başlayarak arka planı şeffaf yap; karakter yüzündeki diş ve göz beyazlarına dokunma */
+  /* 1. Aşama: Dış çerçeveden başlayan ana arka plan temizliği */
   for (let x = 0; x < w; x++) {
     pushIfBg(x, 0);
     pushIfBg(x, h - 1);
@@ -519,6 +539,61 @@ function buildTransparentSpriteCanvas(img) {
     pushIfBg(x - 1, y);
     pushIfBg(x, y + 1);
     pushIfBg(x, y - 1);
+  }
+
+  /* 2. Aşama: Yalnızca bank karelerindeki tahta aralıkları ve bank altındaki kapalı beyaz boşlukları temizle.
+     Kafa bölgesindeki dişler/göz akları (localY < 0.36) ve gölgeli beyaz botlar (b - r > 5 veya min < 236) korunur. */
+  const isPureWhiteGap = (idx) => {
+    if (data[idx + 3] === 0) return false;
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+    return r >= 236 && g >= 236 && b >= 236 && Math.abs(r - b) <= 5 && Math.abs(g - b) <= 5;
+  };
+
+  for (const r of Object.values(CONFIG.spriteRects)) {
+    if (!r.isBench) continue;
+    const sx = Math.round(r.rx * w);
+    const sy = Math.round(r.ry * h);
+    const sw = Math.round(r.rw * w);
+    const sh = Math.round(r.rh * h);
+    const minBenchY = sy + Math.round(sh * 0.36);
+
+    for (let py = minBenchY; py < sy + sh; py++) {
+      for (let px = sx; px < sx + sw; px++) {
+        const pos = py * w + px;
+        if (visited[pos] || !isPureWhiteGap(pos * 4)) continue;
+
+        const cluster = [pos];
+        visited[pos] = 1;
+        let ptr = 0;
+        let touchesHead = false;
+
+        while (ptr < cluster.length) {
+          const cur = cluster[ptr++];
+          const cy = Math.floor(cur / w);
+          if (cy < minBenchY) touchesHead = true;
+
+          const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
+          for (const n of neighbors) {
+            if (n < 0 || n >= w * h || visited[n]) continue;
+            const nx = n % w;
+            const ny = (n - nx) / w;
+            if (nx < sx || nx >= sx + sw || ny < sy || ny >= sy + sh) continue;
+            if (isPureWhiteGap(n * 4)) {
+              visited[n] = 1;
+              cluster.push(n);
+            }
+          }
+        }
+
+        if (!touchesHead) {
+          for (const p of cluster) {
+            data[p * 4 + 3] = 0;
+          }
+        }
+      }
+    }
   }
 
   octx.putImageData(imgData, 0, 0);
@@ -574,7 +649,7 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
     ctx.fillStyle = rectKey.startsWith("mel") ? "#dc2638" : "#58603f";
     ctx.fillRect(Math.round(centerX - w / 2), Math.round(groundY - targetH), Math.round(w), Math.round(targetH));
     ctx.restore();
-    return;
+    return 0;
   }
 
   const sw0 = transparentSpriteCanvas.width;
@@ -591,18 +666,34 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
 
   const bottomPadPx = (1 - bounds.contentBottomRatio) * drawH;
   const drawY = Math.round(groundY - drawH + bottomPadPx);
+  const visibleTopY = Math.round(drawY + bounds.contentTopRatio * drawH);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    transparentSpriteCanvas,
-    sx, sy, sw, sh,
-    Math.round(centerX - targetW / 2),
-    drawY,
-    targetW,
-    drawH
-  );
+  if (r.flipX) {
+    ctx.translate(Math.round(centerX), drawY);
+    ctx.scale(-1, 1);
+    ctx.drawImage(
+      transparentSpriteCanvas,
+      sx, sy, sw, sh,
+      Math.round(-targetW / 2),
+      0,
+      targetW,
+      drawH
+    );
+  } else {
+    ctx.drawImage(
+      transparentSpriteCanvas,
+      sx, sy, sw, sh,
+      Math.round(centerX - targetW / 2),
+      drawY,
+      targetW,
+      drawH
+    );
+  }
   ctx.restore();
+
+  return visibleTopY;
 }
 
 function drawBenchFromSheet(rectKey, centerX, groundY, targetH) {
@@ -695,7 +786,6 @@ function updateAndDrawFloatingEmotes(dt) {
 
     e.y -= e.vy * dt;
     const progress = e.age / e.maxAge;
-    /* İlk %20'de belirginleşir, sonrasında yumuşakça sıfıra doğru fade-out olur */
     const alpha = progress < 0.2
       ? progress / 0.2
       : Math.max(0, 1 - (progress - 0.2) / 0.8);
@@ -1569,19 +1659,17 @@ function updateAndRender(time) {
     }
   }
 
-  /* ==========================================================================
-     BARAN TAKİP & YÜRÜME KOŞULU: DOĞRUDAN YER DEĞİŞTİRMEYE (actualMove) BAĞLI
-     ========================================================================== */
+  /* Baran takip & gerçek yer değiştirmeye bağlı yürüme animasyonu */
   if (state.baran.active) {
     const spacing = canvas.width < 500 ? 0.095 : 0.062;
     const prevBaranX = state.baran.x;
 
     let desiredOffset;
     if (state.mel.walking) {
-      /* Mel yürürken Baran daima Mel'in arkasında (-facing) konumlanır */
       desiredOffset = -state.mel.facing * spacing;
     } else {
-      desiredOffset = state.mel.x > 0.72 ? -spacing : spacing;
+      /* Durduğunda Mel solda, Baran hemen sağında el ele tutuşacak şekilde konumlanır */
+      desiredOffset = state.mel.x > 0.80 ? -spacing : spacing;
     }
 
     state.baran.targetX = Math.max(0.10, Math.min(0.90, state.mel.x + desiredOffset));
@@ -1599,7 +1687,6 @@ function updateAndRender(time) {
       state.baran.x = state.baran.targetX;
     }
 
-    /* Gerçek yer değiştirme miktarına göre yürüme animasyonunu ve yönünü belirle */
     const actualMove = state.baran.x - prevBaranX;
     if (Math.abs(actualMove) > 0.00008) {
       state.baran.walking = true;
@@ -1625,6 +1712,8 @@ function updateAndRender(time) {
 
   const isSeatedTogether = state.baran.active && state.mel.sittingBench && !state.mel.walking && !state.baran.walking;
   const isSeatedSolo = !state.baran.active && state.mel.sittingBench && !state.mel.walking;
+  const isStandingTogether = state.baran.active && !state.mel.sittingBench && !state.mel.walking && !state.baran.walking
+    && Math.abs(state.mel.x - state.baran.x) < 0.16;
 
   let emoteOrigin = null;
 
@@ -1639,6 +1728,12 @@ function updateAndRender(time) {
   } else if (isSeatedSolo) {
     const visibleTopY = drawBenchFromSheet("melSoloBench", melDrawX, groundLineY, charH);
     emoteOrigin = { x: melDrawX, y: visibleTopY - 4, mode: "solo" };
+  } else if (isStandingTogether && transparentSpriteCanvas) {
+    /* İki karakter yan yana geldiğinde el ele tutuşma sprite'ı */
+    const baranDrawX = state.baran.x * canvas.width;
+    const midX = (melDrawX + baranDrawX) / 2;
+    const visibleTopY = drawSheetFrame("coupleHoldingHands", midX, melDrawY, charH);
+    emoteOrigin = { x: midX, y: visibleTopY - 4, mode: "standing" };
   } else {
     const melStepIdx = Math.floor(state.mel.walkTimer * 6.5) % 4;
     const melLeftCycle = ["melWalkLeftA", "melIdleLeft", "melWalkLeftB", "melIdleLeft"];
@@ -1661,11 +1756,6 @@ function updateAndRender(time) {
       const baranDrawX = state.baran.x * canvas.width;
 
       drawSheetFrame(baranKey, baranDrawX, melDrawY + baranStepBob, charH);
-
-      if (!state.baran.walking && !state.mel.walking && Math.abs(state.mel.x - state.baran.x) < 0.22) {
-        const midX = (melDrawX + baranDrawX) / 2;
-        emoteOrigin = { x: midX, y: promenadeY - charH - 6, mode: "standing" };
-      }
     }
   }
 
@@ -1841,16 +1931,90 @@ canvas.addEventListener("click", (e) => {
 });
 
 /* ============================================================================
-   MODAL, PIXEL-ART FOTOĞRAF AÇILIMI & POLAROID YÜKLEME
+   MODAL, FOTOĞRAF / GIF / MP4 VİDEO OYNATICI & POLAROID YÜKLEME
    ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
 const modalTitle = document.getElementById("modalTitle");
 const modalText = document.getElementById("modalText");
 const photoFrame = document.getElementById("photoFrame");
+const revealCanvasEl = document.getElementById("revealCanvas");
+const revealGifEl = document.getElementById("revealGif");
+const revealVideoEl = document.getElementById("revealVideo");
 const customContentArea = document.getElementById("customContentArea");
 const replayPixelBtn = document.getElementById("replayPixelBtn");
 const reunionPhotoInput = document.getElementById("reunionPhotoInput");
+
+function resetStarMediaElements() {
+  state.revealRunId++;
+  replayPixelBtn.style.display = "none";
+
+  revealCanvasEl.style.display = "block";
+
+  revealGifEl.style.display = "none";
+  revealGifEl.classList.remove("pixel-enter");
+  revealGifEl.removeAttribute("src");
+
+  revealVideoEl.pause();
+  revealVideoEl.style.display = "none";
+  revealVideoEl.removeAttribute("src");
+  revealVideoEl.load();
+}
+
+function getMediaKind(src) {
+  if (!src) return "unknown";
+  const clean = src.split("?")[0].split("#")[0].toLowerCase();
+  if (clean.startsWith("data:video/") || /\.(mp4|webm|mov|m4v|ogg)$/.test(clean)) {
+    return "video";
+  }
+  if (clean.startsWith("data:image/gif") || /\.gif$/.test(clean)) {
+    return "gif";
+  }
+  return "image";
+}
+
+function showVideoInFrame(src, runId, onFail) {
+  if (runId !== state.revealRunId) return;
+  revealCanvasEl.style.display = "none";
+  revealGifEl.style.display = "none";
+  revealVideoEl.style.display = "block";
+  replayPixelBtn.style.display = "inline-block";
+
+  revealVideoEl.onerror = () => {
+    if (runId !== state.revealRunId) return;
+    revealVideoEl.style.display = "none";
+    revealCanvasEl.style.display = "block";
+    if (onFail) onFail();
+  };
+
+  revealVideoEl.src = src;
+  revealVideoEl.muted = false;
+  revealVideoEl.play().catch(() => {
+    /* Tarayıcı sesli otomatik oynatmayı engellerse sessiz başlatır; kullanıcı oynatıcıdan sesi açabilir */
+    revealVideoEl.muted = true;
+    revealVideoEl.play().catch(() => {});
+  });
+}
+
+function showGifInFrame(src, runId, onFail) {
+  if (runId !== state.revealRunId) return;
+  revealCanvasEl.style.display = "none";
+  revealVideoEl.style.display = "none";
+  revealGifEl.style.display = "block";
+  replayPixelBtn.style.display = "inline-block";
+
+  revealGifEl.onerror = () => {
+    if (runId !== state.revealRunId) return;
+    revealGifEl.style.display = "none";
+    revealCanvasEl.style.display = "block";
+    if (onFail) onFail();
+  };
+
+  revealGifEl.classList.remove("pixel-enter");
+  void revealGifEl.offsetWidth;
+  revealGifEl.classList.add("pixel-enter");
+  revealGifEl.src = src;
+}
 
 reunionPhotoInput.addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
@@ -1874,7 +2038,7 @@ function openStarModal(star) {
   state.activeStarObj = star;
   customContentArea.innerHTML = "";
   modalTitle.textContent = star.title;
-  replayPixelBtn.style.display = "none";
+  resetStarMediaElements();
   playInteractionSFX("star");
 
   if (star.category === "main") {
@@ -1887,7 +2051,8 @@ function openStarModal(star) {
     state.unlockedCount = computeContiguousUnlockedCount(state.discoveredStars);
     updateHUD();
 
-    playPixelReveal(star.photo, star.id);
+    const mediaPath = star.media || star.photo;
+    playStarMediaReveal(mediaPath, star.id);
   } else {
     modalCard.classList.add("cyan-theme");
     photoFrame.style.display = "none";
@@ -1935,7 +2100,7 @@ function openStarModal(star) {
 
 function closeStarModal() {
   starModal.classList.remove("open");
-  state.revealRunId++;
+  resetStarMediaElements();
   state.mel.gazingStar = null;
 }
 
@@ -2002,12 +2167,38 @@ function renderUnlockedDec19Content(star) {
   }
 }
 
-function playPixelReveal(photoSrc, starId) {
+function playStarMediaReveal(mediaSrc, starId) {
   const runId = ++state.revealRunId;
-  const rCanvas = document.getElementById("revealCanvas");
-  const rCtx = rCanvas.getContext("2d");
-  const w = rCanvas.width, h = rCanvas.height;
+  const rCtx = revealCanvasEl.getContext("2d");
+  const w = revealCanvasEl.width, h = revealCanvasEl.height;
 
+  const showPlaceholder = () => {
+    if (runId !== state.revealRunId) return;
+    replayPixelBtn.style.display = "none";
+    revealVideoEl.style.display = "none";
+    revealGifEl.style.display = "none";
+    revealCanvasEl.style.display = "block";
+    drawPlaceholderCard(rCtx, w, h, starId);
+  };
+
+  if (!mediaSrc) {
+    showPlaceholder();
+    return;
+  }
+
+  const kind = getMediaKind(mediaSrc);
+
+  if (kind === "video") {
+    showVideoInFrame(mediaSrc, runId, showPlaceholder);
+    return;
+  }
+
+  if (kind === "gif") {
+    showGifInFrame(mediaSrc, runId, showPlaceholder);
+    return;
+  }
+
+  /* Statik görsel için kademeli pixel-art açılışı + bulunamazsa aynı isimli .mp4 / .gif otomatik denemesi */
   const sourceCanvas = document.createElement("canvas");
   sourceCanvas.width = w;
   sourceCanvas.height = h;
@@ -2037,25 +2228,30 @@ function playPixelReveal(photoSrc, starId) {
     nextStep();
   };
 
-  if (photoSrc) {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (runId !== state.revealRunId) return;
-      replayPixelBtn.style.display = "inline-block";
-      sCtx.drawImage(img, 0, 0, w, h);
-      runSteps();
-    };
-    img.onerror = () => {
-      if (runId !== state.revealRunId) return;
-      replayPixelBtn.style.display = "none";
-      drawPlaceholderCard(rCtx, w, h, starId);
-    };
-    img.src = photoSrc;
-  } else {
-    replayPixelBtn.style.display = "none";
-    drawPlaceholderCard(rCtx, w, h, starId);
-  }
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    if (runId !== state.revealRunId) return;
+    revealVideoEl.style.display = "none";
+    revealGifEl.style.display = "none";
+    revealCanvasEl.style.display = "block";
+    replayPixelBtn.style.display = "inline-block";
+    sCtx.drawImage(img, 0, 0, w, h);
+    runSteps();
+  };
+  img.onerror = () => {
+    if (runId !== state.revealRunId) return;
+    /* Örneğin "1.jpg" yoksa otomatik olarak "1.mp4" ve "1.gif" dosyalarını dener */
+    const baseName = mediaSrc.replace(/\.[^/.]+$/, "");
+    if (baseName && baseName !== mediaSrc) {
+      showVideoInFrame(`${baseName}.mp4`, runId, () => {
+        showGifInFrame(`${baseName}.gif`, runId, showPlaceholder);
+      });
+    } else {
+      showPlaceholder();
+    }
+  };
+  img.src = mediaSrc;
 }
 
 function drawPlaceholderCard(targetCtx, w, h, starId) {
@@ -2072,16 +2268,27 @@ function drawPlaceholderCard(targetCtx, w, h, starId) {
   targetCtx.fillStyle = "#ffd460";
   targetCtx.font = "bold 22px monospace";
   targetCtx.textAlign = "center";
-  targetCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 12);
+  targetCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 16);
   targetCtx.fillStyle = "#dbe6ff";
-  targetCtx.font = "14px monospace";
-  targetCtx.fillText("Fotoğraf eklendiğinde burada", w / 2, h / 2 + 18);
-  targetCtx.fillText("pixel-art animasyonuyla açılacak", w / 2, h / 2 + 38);
+  targetCtx.font = "13px monospace";
+  targetCtx.fillText("Fotoğraf (.jpg/.png), GIF veya MP4", w / 2, h / 2 + 14);
+  targetCtx.fillText("eklendiğinde burada oynatılacak", w / 2, h / 2 + 34);
 }
 
 replayPixelBtn.onclick = () => {
-  if (state.activeStarObj && state.activeStarObj.category === "main") {
-    playPixelReveal(state.activeStarObj.photo, state.activeStarObj.id);
+  if (!state.activeStarObj || state.activeStarObj.category !== "main") return;
+  if (revealVideoEl.style.display !== "none") {
+    revealVideoEl.currentTime = 0;
+    revealVideoEl.play().catch(() => {});
+  } else if (revealGifEl.style.display !== "none") {
+    const currentSrc = revealGifEl.src;
+    revealGifEl.classList.remove("pixel-enter");
+    void revealGifEl.offsetWidth;
+    revealGifEl.classList.add("pixel-enter");
+    revealGifEl.src = currentSrc;
+  } else {
+    const mediaPath = state.activeStarObj.media || state.activeStarObj.photo;
+    playStarMediaReveal(mediaPath, state.activeStarObj.id);
   }
 };
 
