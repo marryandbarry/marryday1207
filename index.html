@@ -365,7 +365,6 @@ const CONFIG = {
     "sprites.jfif"
   ],
 
-  /* Yeni sprite sayfasının 5 satırlık düzenine tam hizalı kesim bölgeleri */
   spriteRects: {
     // 1. Satır: Mel Duruş (Ön, Arka, Sağ, Sol) + 5. Slotta Tek Başına Bankta Oturuş
     melIdleFront:   { rx: 0.048, ry: 0.032, rw: 0.105, rh: 0.145 },
@@ -459,7 +458,7 @@ const CONFIG = {
 };
 
 /* ============================================================================
-   ARKA PLAN TEMİZLEYİCİ & OTOMATİK ZEMİN TABAN HİZALAMA MOTORU
+   ARKA PLAN TEMİZLEYİCİ (YALNIZCA DIŞ KENARLARDAN FLOOD-FILL — DİŞLERİ KORUR)
    ============================================================================ */
 let transparentSpriteCanvas = null;
 const spriteFootBounds = {};
@@ -476,14 +475,14 @@ function buildTransparentSpriteCanvas(img) {
   const imgData = octx.getImageData(0, 0, w, h);
   const data = imgData.data;
 
-  /* Düz beyaz veya gri-beyaz dama arka plan piksellerini tespit eder */
+  /* Dış kenarlardan ulaşılabilen beyaz / açık gri arka plan pikselleri */
   const isBgPixel = (idx) => {
     const r = data[idx];
     const g = data[idx + 1];
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return (max - min) <= 14 && min >= 182;
+    return (max - min) <= 14 && min >= 185;
   };
 
   const visited = new Uint8Array(w * h);
@@ -501,6 +500,7 @@ function buildTransparentSpriteCanvas(img) {
     }
   };
 
+  /* Sadece dış çerçeveden başlayarak arka planı şeffaf yap; karakter yüzündeki diş ve göz beyazlarına dokunma */
   for (let x = 0; x < w; x++) {
     pushIfBg(x, 0);
     pushIfBg(x, h - 1);
@@ -521,34 +521,10 @@ function buildTransparentSpriteCanvas(img) {
     pushIfBg(x, y - 1);
   }
 
-  /* Bacak araları ve bank tahtaları arasındaki kapalı arka plan ceplerini temizle */
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const pos = y * w + x;
-      if (visited[pos] || !isBgPixel(pos * 4)) continue;
-      const cluster = [pos];
-      visited[pos] = 1;
-      let ptr = 0;
-      while (ptr < cluster.length) {
-        const cur = cluster[ptr++];
-        const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
-        for (const n of neighbors) {
-          if (n >= 0 && n < w * h && !visited[n] && isBgPixel(n * 4)) {
-            visited[n] = 1;
-            cluster.push(n);
-          }
-        }
-      }
-      if (cluster.length >= 16) {
-        for (const p of cluster) data[p * 4 + 3] = 0;
-      }
-    }
-  }
-
   octx.putImageData(imgData, 0, 0);
   transparentSpriteCanvas = off;
 
-  /* Her bir sprite karesi için en alt ve en üst opak piksel satırını ölç (bank havada kalmasın) */
+  /* Her bir sprite karesi için en alt ve en üst opak piksel satırını ölç */
   for (const [key, r] of Object.entries(CONFIG.spriteRects)) {
     const sx = Math.round(r.rx * w);
     const sy = Math.round(r.ry * h);
@@ -613,7 +589,6 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
   const targetW = Math.round(targetH * aspect);
   const drawH = Math.round(targetH);
 
-  /* En alt opak pikselin (ayak/bank ayağı tabanı) tam groundY çizgisine oturmasını sağlar */
   const bottomPadPx = (1 - bounds.contentBottomRatio) * drawH;
   const drawY = Math.round(groundY - drawH + bottomPadPx);
 
@@ -630,7 +605,7 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
   ctx.restore();
 }
 
-function drawBenchFromSheet(rectKey, centerX, groundY, targetH, badgeMode, time) {
+function drawBenchFromSheet(rectKey, centerX, groundY, targetH) {
   const r = CONFIG.spriteRects[rectKey];
   const bounds = spriteFootBounds[rectKey] || { contentTopRatio: 0.1, contentBottomRatio: 0.9 };
 
@@ -641,7 +616,6 @@ function drawBenchFromSheet(rectKey, centerX, groundY, targetH, badgeMode, time)
   const benchH = Math.round(targetH * 1.15);
   const benchW = Math.round(benchH * aspect);
 
-  /* Bankın demir ayakları alt boşluk olmadan doğrudan kaldırım zeminine basar */
   const bottomPadPx = (1 - bounds.contentBottomRatio) * benchH;
   const drawY = Math.round(groundY - benchH + bottomPadPx);
   const visibleTopY = Math.round(drawY + bounds.contentTopRatio * benchH);
@@ -668,23 +642,74 @@ function drawBenchFromSheet(rectKey, centerX, groundY, targetH, badgeMode, time)
     ctx.fillStyle = "#6f4528";
     ctx.fillRect(Math.round(centerX - 38), Math.round(groundY - 24), 76, 24);
   }
-
-  const bob = Math.sin(time * 0.005) * 4;
-  ctx.textAlign = "center";
-  if (badgeMode === "kiss") {
-    ctx.font = "bold 18px 'Pixelify Sans'";
-    ctx.fillStyle = "#ff3366";
-    ctx.fillText("♥ ♥", Math.round(centerX), Math.round(visibleTopY - 6 + bob));
-  } else if (badgeMode === "smile") {
-    ctx.font = "16px 'Pixelify Sans'";
-    ctx.fillStyle = "#ff5d8f";
-    ctx.fillText("♥", Math.round(centerX), Math.round(visibleTopY - 6 + bob));
-  } else {
-    ctx.font = "15px 'Pixelify Sans'";
-    ctx.fillStyle = "#ffd460";
-    ctx.fillText("✦", Math.round(centerX), Math.round(visibleTopY - 6 + bob));
-  }
   ctx.restore();
+
+  return visibleTopY;
+}
+
+/* ============================================================================
+   SÜREKLİ YUKARI SÜZÜLÜP SİLİNEN (FADE-OUT) KALP & YILDIZ PARÇACIK MOTORU
+   ============================================================================ */
+function spawnFloatingEmote(x, y, mode) {
+  let symbol = "♥";
+  let color = "#ff5d8f";
+  let size = 15;
+
+  if (mode === "kiss") {
+    symbol = "♥";
+    color = Math.random() < 0.5 ? "#ff3366" : "#ff85a1";
+    size = 16;
+  } else if (mode === "gaze" || mode === "solo") {
+    symbol = Math.random() < 0.65 ? "✦" : "♥";
+    color = symbol === "✦" ? "#ffd460" : "#ff85a1";
+    size = 15;
+  } else {
+    symbol = "♥";
+    color = "#ff5d8f";
+    size = 15;
+  }
+
+  state.floatingEmotes.push({
+    x: x + (Math.random() - 0.5) * 16,
+    y: y,
+    vy: 24 + Math.random() * 10,
+    swayPhase: Math.random() * Math.PI * 2,
+    swaySpeed: 3.2 + Math.random() * 1.4,
+    swayAmp: 4 + Math.random() * 3,
+    age: 0,
+    maxAge: 1.55,
+    symbol,
+    color,
+    size
+  });
+}
+
+function updateAndDrawFloatingEmotes(dt) {
+  for (let i = state.floatingEmotes.length - 1; i >= 0; i--) {
+    const e = state.floatingEmotes[i];
+    e.age += dt;
+    if (e.age >= e.maxAge) {
+      state.floatingEmotes.splice(i, 1);
+      continue;
+    }
+
+    e.y -= e.vy * dt;
+    const progress = e.age / e.maxAge;
+    /* İlk %20'de belirginleşir, sonrasında yumuşakça sıfıra doğru fade-out olur */
+    const alpha = progress < 0.2
+      ? progress / 0.2
+      : Math.max(0, 1 - (progress - 0.2) / 0.8);
+
+    const drawX = e.x + Math.sin(e.swayPhase + e.age * e.swaySpeed) * e.swayAmp;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `bold ${e.size}px 'Pixelify Sans', sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = e.color;
+    ctx.fillText(e.symbol, Math.round(drawX), Math.round(e.y));
+    ctx.restore();
+  }
 }
 
 /* ============================================================================
@@ -805,6 +830,8 @@ const state = {
   airplane: null,
   speechBubbles: [],
   propSparks: [],
+  floatingEmotes: [],
+  emoteSpawnTimer: 0,
   towerGlowTimer: 0,
   interactionIndices: { ramen: 0, pokecenter: 0, vending: 0, gachapon: 0, tower: 0 },
   interactiveZones: [],
@@ -1542,13 +1569,16 @@ function updateAndRender(time) {
     }
   }
 
-  /* Baran takip mantığı: Mel yön değiştirmese bile arkasından gerçek adım atarak yürür, asla sürüklenmez */
+  /* ==========================================================================
+     BARAN TAKİP & YÜRÜME KOŞULU: DOĞRUDAN YER DEĞİŞTİRMEYE (actualMove) BAĞLI
+     ========================================================================== */
   if (state.baran.active) {
     const spacing = canvas.width < 500 ? 0.095 : 0.062;
-    let desiredOffset;
+    const prevBaranX = state.baran.x;
 
+    let desiredOffset;
     if (state.mel.walking) {
-      /* Mel hangi yöne yürüyorsa Baran hep arkasında (facing'in tersi) konumlanır */
+      /* Mel yürürken Baran daima Mel'in arkasında (-facing) konumlanır */
       desiredOffset = -state.mel.facing * spacing;
     } else {
       desiredOffset = state.mel.x > 0.72 ? -spacing : spacing;
@@ -1558,16 +1588,7 @@ function updateAndRender(time) {
     const bdx = state.baran.targetX - state.baran.x;
     const dist = Math.abs(bdx);
 
-    /* Histerezis eşiği: yürümeye başlamak için 0.014, durmak için 0.003 */
-    const startThreshold = 0.014;
-    const stopThreshold = 0.003;
-
-    if (dist > startThreshold || (state.baran.walking && dist > stopThreshold)) {
-      state.baran.walking = true;
-      state.baran.facing = bdx > 0 ? 1 : -1;
-      state.baran.walkTimer += dt;
-
-      /* Mel ile aynı yöne yürürken hedefe yapışıp durmaması için hızı hafif yumuşat */
+    if (dist > 0.002) {
       const sameDirAsMel = state.mel.walking && (Math.sign(bdx) === state.mel.facing);
       const baranSpeed = dist > 0.22
         ? 0.24
@@ -1576,6 +1597,15 @@ function updateAndRender(time) {
       state.baran.x += Math.sign(bdx) * Math.min(dist, baranSpeed * dt);
     } else {
       state.baran.x = state.baran.targetX;
+    }
+
+    /* Gerçek yer değiştirme miktarına göre yürüme animasyonunu ve yönünü belirle */
+    const actualMove = state.baran.x - prevBaranX;
+    if (Math.abs(actualMove) > 0.00008) {
+      state.baran.walking = true;
+      state.baran.facing = actualMove > 0 ? 1 : -1;
+      state.baran.walkTimer += dt;
+    } else {
       state.baran.walking = false;
       state.baran.walkTimer = 0;
       if (!state.mel.walking) {
@@ -1596,17 +1626,20 @@ function updateAndRender(time) {
   const isSeatedTogether = state.baran.active && state.mel.sittingBench && !state.mel.walking && !state.baran.walking;
   const isSeatedSolo = !state.baran.active && state.mel.sittingBench && !state.mel.walking;
 
+  let emoteOrigin = null;
+
   if (isSeatedTogether) {
     const baranDrawX = state.baran.x * canvas.width;
     const midX = (melDrawX + baranDrawX) / 2;
     const benchKey = state.coupleBenchMode === "kiss"
       ? "benchKiss"
       : (state.coupleBenchMode === "smile" ? "benchSmile" : "benchGaze");
-    drawBenchFromSheet(benchKey, midX, groundLineY, charH, state.coupleBenchMode, time);
+    const visibleTopY = drawBenchFromSheet(benchKey, midX, groundLineY, charH);
+    emoteOrigin = { x: midX, y: visibleTopY - 4, mode: state.coupleBenchMode };
   } else if (isSeatedSolo) {
-    drawBenchFromSheet("melSoloBench", melDrawX, groundLineY, charH, "gaze", time);
+    const visibleTopY = drawBenchFromSheet("melSoloBench", melDrawX, groundLineY, charH);
+    emoteOrigin = { x: melDrawX, y: visibleTopY - 4, mode: "solo" };
   } else {
-    /* Mel: 4 aşamalı yürüyüş döngüsü */
     const melStepIdx = Math.floor(state.mel.walkTimer * 6.5) % 4;
     const melLeftCycle = ["melWalkLeftA", "melIdleLeft", "melWalkLeftB", "melIdleLeft"];
     const melRightCycle = ["melWalkRightA", "melIdleRight", "melWalkRightB", "melIdleRight"];
@@ -1618,7 +1651,6 @@ function updateAndRender(time) {
     drawSheetFrame(melKey, melDrawX, melDrawY + melStepBob, charH);
 
     if (state.baran.active) {
-      /* Baran: 4 aşamalı yürüyüş döngüsü */
       const baranStepIdx = Math.floor(state.baran.walkTimer * 6.5) % 4;
       const baranLeftCycle = ["baranWalkLeftA", "baranIdleLeft", "baranWalkLeftB", "baranIdleLeft"];
       const baranRightCycle = ["baranWalkRightA", "baranIdleRight", "baranWalkRightB", "baranIdleRight"];
@@ -1631,16 +1663,24 @@ function updateAndRender(time) {
       drawSheetFrame(baranKey, baranDrawX, melDrawY + baranStepBob, charH);
 
       if (!state.baran.walking && !state.mel.walking && Math.abs(state.mel.x - state.baran.x) < 0.22) {
-        const midX = ((state.mel.x + state.baran.x) / 2) * canvas.width;
-        const heartY = promenadeY - charH - 12 + Math.sin(time * 0.005) * 4;
-        ctx.fillStyle = "#ff5d8f";
-        ctx.font = "16px 'Pixelify Sans'";
-        ctx.textAlign = "center";
-        ctx.fillText("♥", Math.round(midX), Math.round(heartY));
+        const midX = (melDrawX + baranDrawX) / 2;
+        emoteOrigin = { x: midX, y: promenadeY - charH - 6, mode: "standing" };
       }
     }
   }
 
+  /* Sürekli yukarı doğru fade-out olan yeni kalp / yıldız üretimi */
+  if (emoteOrigin) {
+    state.emoteSpawnTimer += dt;
+    if (state.emoteSpawnTimer >= 0.55) {
+      state.emoteSpawnTimer = 0;
+      spawnFloatingEmote(emoteOrigin.x, emoteOrigin.y, emoteOrigin.mode);
+    }
+  } else {
+    state.emoteSpawnTimer = 0.35;
+  }
+
+  updateAndDrawFloatingEmotes(dt);
   updateAndDrawSpeechBubbles(dt);
   requestAnimationFrame(updateAndRender);
 }
