@@ -70,7 +70,7 @@
       background: var(--panel-bg);
       border: 2px solid var(--gold);
       color: var(--text);
-      padding: 7px 10px;
+      padding: 7px 11px;
       font-size: 13px;
       font-family: 'Pixelify Sans', monospace;
       font-weight: 600;
@@ -140,19 +140,20 @@
 
     .hint-bar {
       position: fixed;
-      bottom: 12px;
+      bottom: 26px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 10;
-      background: rgba(9, 13, 30, 0.92);
-      border: 2px solid rgba(255, 212, 96, 0.55);
-      padding: 7px 14px;
-      font-size: 12px;
+      background: rgba(9, 13, 30, 0.94);
+      border: 2px solid rgba(255, 212, 96, 0.65);
+      padding: 9px 16px;
+      font-size: 14px;
+      line-height: 1.35;
       text-align: center;
       width: max-content;
-      max-width: 92vw;
+      max-width: 90vw;
       pointer-events: none;
-      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
     }
 
     .constellation-banner {
@@ -297,6 +298,7 @@
       line-height: 1.55;
       color: #e6ecff;
       margin-bottom: 14px;
+      text-align: center;
     }
 
     .modal-actions {
@@ -322,6 +324,22 @@
       font-size: 15px;
       outline: none;
       user-select: text;
+    }
+
+    .wish-textarea {
+      width: 100%;
+      min-height: 88px;
+      background: #070c1f;
+      border: 2px solid var(--gold);
+      color: #fff;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.45;
+      outline: none;
+      resize: none;
+      user-select: text;
+      margin-bottom: 12px;
     }
 
     .coupon-list {
@@ -457,7 +475,7 @@
       margin-bottom: 14px;
       color: #e0f7ff;
       font-size: 15px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
   </style>
 </head>
@@ -468,11 +486,9 @@
   <div class="hud">
     <div class="hud-group">
       <div class="badge" id="starCounter">★ 0 / 11</div>
-      <div class="badge" style="border-color:#ff6b6b; color:#ffd6d6;">TOKYO 🗼</div>
-      <button class="btn cyan-btn" id="lanternBtn" style="display:none;" title="Release a Wish Lantern">🏮 LANTERN</button>
+      <button class="btn" id="toggleHatBtn" style="display:none;" title="Show or Hide Straw Hat Constellation">👒 HAT</button>
     </div>
     <div class="hud-group">
-      <button class="btn" id="musicToggleBtn">♪ MUSIC</button>
       <button class="btn cyan-btn" id="timeTestToggleBtn" title="Date Simulator for Testing">📅</button>
       <button class="btn" id="resetTestBtn" title="Reset progress">↺</button>
     </div>
@@ -494,7 +510,7 @@
   </div>
 
   <div class="hint-bar" id="hintBar">
-    Tap the stars, shops, or characters ✨
+    Tap the stars, shops,<br/>or characters ✨
   </div>
 
   <div class="modal-backdrop" id="starModal">
@@ -513,7 +529,7 @@
       </div>
       <div id="customContentArea"></div>
       <p class="modal-text" id="modalText"></p>
-      <div class="modal-actions">
+      <div class="modal-actions" id="modalActions">
         <button class="btn" id="replayPixelBtn" style="display:none;">Replay</button>
         <button class="btn" id="okModalBtn">Continue</button>
       </div>
@@ -521,7 +537,6 @@
   </div>
 
   <input type="file" id="eventPhotoInput" accept="image/*" style="display:none;" />
-  <audio id="bgMusic" loop preload="none" src="music.mp3"></audio>
 
 <script>
 const CONFIG = {
@@ -534,33 +549,28 @@ const CONFIG = {
   ],
 
   spriteRects: {
-    // Row 1: Marry Idle (Front, Back, Right, Left) + Solo Bench
     melIdleFront:       { rx: 0.045, ry: 0.032, rw: 0.108, rh: 0.148 },
     melIdleBack:        { rx: 0.175, ry: 0.032, rw: 0.108, rh: 0.148 },
     melIdleRight:       { rx: 0.310, ry: 0.032, rw: 0.108, rh: 0.148 },
     melIdleLeft:        { rx: 0.450, ry: 0.032, rw: 0.108, rh: 0.148 },
     melSoloBench:       { rx: 0.618, ry: 0.032, rw: 0.245, rh: 0.168, isBench: true },
 
-    // Row 2: Marry Walk
     melWalkLeftA:       { rx: 0.045, ry: 0.185, rw: 0.108, rh: 0.146 },
     melWalkRightA:      { rx: 0.175, ry: 0.185, rw: 0.108, rh: 0.146 },
     melWalkRightB:      { rx: 0.310, ry: 0.185, rw: 0.108, rh: 0.146 },
     melWalkLeftB:       { rx: 0.445, ry: 0.185, rw: 0.108, rh: 0.146 },
 
-    // Row 3: Barry Idle (Front, Back, Right, Left) + Holding Hands
     baranIdleFront:     { rx: 0.045, ry: 0.340, rw: 0.108, rh: 0.158 },
     baranIdleBack:      { rx: 0.175, ry: 0.340, rw: 0.108, rh: 0.158 },
     baranIdleRight:     { rx: 0.310, ry: 0.340, rw: 0.108, rh: 0.158 },
     baranIdleLeft:      { rx: 0.450, ry: 0.340, rw: 0.108, rh: 0.158 },
     coupleHoldingHands: { rx: 0.625, ry: 0.332, rw: 0.225, rh: 0.168 },
 
-    // Row 4: Barry Walk
     baranWalkLeftA:     { rx: 0.045, ry: 0.504, rw: 0.108, rh: 0.148 },
     baranWalkRightA:    { rx: 0.175, ry: 0.504, rw: 0.108, rh: 0.148 },
     baranWalkRightB:    { rx: 0.310, ry: 0.504, rw: 0.108, rh: 0.148 },
     baranWalkLeftB:     { rx: 0.310, ry: 0.504, rw: 0.108, rh: 0.148, flipX: true },
 
-    // Row 5: Couple Bench
     benchGaze:          { rx: 0.042, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true },
     benchKiss:          { rx: 0.348, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true },
     benchSmile:         { rx: 0.654, ry: 0.658, rw: 0.258, rh: 0.168, isBench: true }
@@ -580,13 +590,14 @@ const CONFIG = {
     { id: 11, hx:  0.54, hy: -0.05, title: "Star #11 — The Tokyo Route", photo: "11.jpeg", text: "The Straw Hat is complete! See you in Tokyo on December 19..." }
   ],
 
+  /* 6 Stars arranged in a Heart Constellation ♥ on the upper right sky */
   dec19Stars: [
-    { id: "dec1", label: "19.12", x: 0.84, y: 0.11, title: "Star #1 — Haneda Touchdown & Reunion", type: "gift" },
-    { id: "dec2", label: "19.12", x: 0.72, y: 0.17, title: "Star #2 — First Reunion Frame", type: "polaroid", slotKey: "dec2", defaultCaption: "Tokyo Reunion Memory ♥", dateStamp: "19.12.2026 • Tokyo", placeholder: "[ 19.12.2026 — FIRST REUNION PHOTO ]" },
-    { id: "dec3", label: "19.12", x: 0.87, y: 0.21, title: "Star #3 — Tokyo Adventure Coupons", type: "coupons" },
-    { id: "dec4", label: "25.12", x: 0.75, y: 0.27, title: "Star #4 — Christmas Day in Tokyo 🎄", type: "christmas", slotKey: "dec4", defaultCaption: "Merry Christmas & Eggnog Cheers! 🎄🥛", dateStamp: "25.12.2026 • Tokyo", placeholder: "[ 25.12.2026 — CHRISTMAS PHOTO ]" },
-    { id: "dec5", label: "29.12", x: 0.88, y: 0.31, title: "Star #5 — Comiket Day! 🪚🩸", type: "comiket", slotKey: "dec5", defaultCaption: "Denji & Power Conquer Comiket! 🪚🩸", dateStamp: "29.12.2026 • Tokyo Big Sight", placeholder: "[ 29.12.2026 — DENJI & POWER PHOTO ]" },
-    { id: "dec6", label: "01.01", x: 0.77, y: 0.37, title: "Star #6 — Happy New Year in Tokyo! 🎆", type: "newyear", slotKey: "dec6", defaultCaption: "Happy New Year Together in Tokyo! 🎆♥", dateStamp: "01.01.2027 • Tokyo", placeholder: "[ 01.01.2027 — NEW YEAR PHOTO ]" }
+    { id: "dec1", label: "19.12", hx:  0.00, hy: -0.46, title: "Star #1 — Haneda Touchdown & Reunion", type: "gift" },
+    { id: "dec2", label: "19.12", hx: -0.66, hy: -0.82, title: "Star #2 — First Reunion Frame", type: "polaroid", slotKey: "dec2", defaultCaption: "Tokyo Reunion Memory ♥", dateStamp: "19.12.2026 • Tokyo", placeholder: "[ 19.12.2026 — FIRST REUNION PHOTO ]" },
+    { id: "dec3", label: "19.12", hx: -0.96, hy: -0.05, title: "Star #3 — Tokyo Adventure Coupons", type: "coupons" },
+    { id: "dec4", label: "25.12", hx:  0.00, hy:  0.96, title: "Star #4 — Christmas Day in Tokyo 🎄", type: "christmas", slotKey: "dec4", defaultCaption: "Merry Christmas & Eggnog Cheers! 🎄🥛", dateStamp: "25.12.2026 • Tokyo", placeholder: "[ 25.12.2026 — CHRISTMAS PHOTO ]" },
+    { id: "dec5", label: "29.12", hx:  0.96, hy: -0.05, title: "Star #5 — Comiket Day! 🪚🩸", type: "comiket", slotKey: "dec5", defaultCaption: "Denji & Power Conquer Comiket! 🪚🩸", dateStamp: "29.12.2026 • Tokyo Big Sight", placeholder: "[ 29.12.2026 — DENJI & POWER PHOTO ]" },
+    { id: "dec6", label: "01.01", hx:  0.66, hy: -0.82, title: "Star #6 — Happy New Year in Tokyo! 🎆", type: "newyear", slotKey: "dec6", defaultCaption: "Happy New Year Together in Tokyo! 🎆♥", dateStamp: "01.01.2027 • Tokyo", placeholder: "[ 01.01.2027 — NEW YEAR PHOTO ]" }
   ],
 
   coupons: [
@@ -651,7 +662,7 @@ const CONFIG = {
     marryWithBarry: [
       "You're finally here, Barry! ♥",
       "Exploring Tokyo together is the best ✨",
-      "Let's release a wish lantern over the river! 🏮",
+      "Tap the lantern on the pier to make our wish! 🏮",
       "I'm going to use my coupons wisely 🎟️😉",
       "Don't forget Eggnog on Christmas Day! 🥛🎄"
     ],
@@ -683,8 +694,6 @@ function buildTransparentSpriteCanvas(img) {
   const imgData = octx.getImageData(0, 0, w, h);
   const data = imgData.data;
 
-  /* Precompute per-cell vertical ranges so shoe/eye pinch protection ONLY applies in shoe/eye zones,
-     allowing outer flood-fill to freely clean between hair strands! */
   const protectPinchMask = new Uint8Array(w * h);
   for (const r of Object.values(CONFIG.spriteRects)) {
     const sx = Math.max(0, Math.round(r.rx * w));
@@ -732,7 +741,6 @@ function buildTransparentSpriteCanvas(img) {
     return hPinch || vPinch || d1Pinch || d2Pinch;
   };
 
-  /* STAGE 1: Outer flood-fill */
   const visited = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0;
@@ -784,8 +792,6 @@ function buildTransparentSpriteCanvas(img) {
     pushIfBg(x, y - 1, false);
   }
 
-  /* STAGE 2: Clean enclosed background pockets (hair gaps, arms, bench slats)
-     while strictly keeping white shoes/boots and eye whites solid */
   const isCavityWhite = (idx) => {
     if (data[idx + 3] === 0) return false;
     const r = data[idx];
@@ -878,7 +884,6 @@ function buildTransparentSpriteCanvas(img) {
         }
 
         const clusterW = maxX - minX + 1;
-        /* Eye whites always touch warm facial skin; hair gaps only touch dark hair & transparent background */
         const isEyeWhite = !touchesTransparent && touchesSkin && (maxY <= headLimitY);
         const isShoeInterior = !touchesTransparent && !touchesSkin && !touchesWood
           && (minY >= shoeTopY) && (clusterW <= (ex - sx) * 0.34);
@@ -892,8 +897,6 @@ function buildTransparentSpriteCanvas(img) {
     }
   }
 
-  /* STAGE 3: Two-pass outer anti-aliased white halo cleanup around hair, hat, and clothes
-     (only erases pixels touching transparency, so enclosed shoes & eyes are 100% untouched) */
   const hasTransparentNeighbor = (x, y) => {
     if (x > 0 && data[(y * w + (x - 1)) * 4 + 3] === 0) return true;
     if (x < w - 1 && data[(y * w + (x + 1)) * 4 + 3] === 0) return true;
@@ -928,7 +931,6 @@ function buildTransparentSpriteCanvas(img) {
     }
   }
 
-  /* Edge color decontamination on outermost 1px rim */
   for (let y = 1; y < h - 1; y++) {
     const row = y * w;
     for (let x = 1; x < w - 1; x++) {
@@ -1191,7 +1193,7 @@ function updateAndDrawFloatingEmotes(dt) {
 }
 
 /* ============================================================================
-   SOUND & MUSIC ENGINE
+   SOUND EFFECTS ENGINE (SFX ONLY - NO BACKGROUND MUSIC)
    ============================================================================ */
 let sharedAudioCtx = null;
 
@@ -1283,6 +1285,8 @@ const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v10";
 const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v10";
 const STORAGE_COUPONS_KEY = "mel_used_coupons_v10";
 const STORAGE_EVENT_MEDIA_KEY = "mel_event_media_v1";
+const STORAGE_LANTERN_SENT_KEY = "mel_lantern_sent_v1";
+const STORAGE_LANTERN_WISH_KEY = "mel_lantern_wish_v1";
 
 function computeContiguousUnlockedCount(discoveredSet) {
   let contiguous = 0;
@@ -1299,7 +1303,6 @@ const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
 const savedDec19Count = parseInt(localStorage.getItem(STORAGE_DEC19_COUNT_KEY) || "1", 10);
 const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_KEY) || "[]");
 
-/* Migrate any old reunion photo/note into slot dec2 */
 const savedEventMedia = JSON.parse(localStorage.getItem(STORAGE_EVENT_MEDIA_KEY) || "{}");
 const legacyPhoto = localStorage.getItem("mel_dec19_reunion_photo_v1");
 const legacyNote = localStorage.getItem("mel_dec19_reunion_note_v1");
@@ -1319,6 +1322,14 @@ const state = {
   usedCoupons: new Set(JSON.parse(localStorage.getItem(STORAGE_COUPONS_KEY) || "[]")),
   eventMedia: savedEventMedia,
   activeUploadSlot: "dec2",
+
+  /* Straw Hat Constellation Visibility (auto-hides during fireworks/countdown) */
+  hatVisible: true,
+
+  /* Single-Use Pier Lantern State */
+  pierLanternSent: localStorage.getItem(STORAGE_LANTERN_SENT_KEY) === "true",
+  pierLanternWish: localStorage.getItem(STORAGE_LANTERN_WISH_KEY) || "",
+  pierLanternHitbox: null,
 
   /* Date Simulator State */
   simBaseTimestamp: null,
@@ -1365,8 +1376,6 @@ const state = {
   stardust: [],
   cityBuildings: [],
   activeStarObj: null,
-  musicPlaying: false,
-  synthTimer: null,
   lastFrameTime: performance.now()
 };
 
@@ -1386,7 +1395,6 @@ function isEventDateUnlocked(type) {
     return now >= new Date(2026, 11, 29, 0, 0, 0);
   }
   if (type === "newyear") {
-    /* Opens 5 minutes before midnight on Dec 31, 2026 so you can watch the live countdown */
     return now >= new Date(2026, 11, 31, 23, 55, 0);
   }
   return true;
@@ -1456,25 +1464,144 @@ function getMainStarScreenPos(star) {
   return { x: centerX + star.hx * halfW, y: centerY + star.hy * halfH };
 }
 
-/* ============================================================================
-   WISH LANTERNS (POST-UNLOCK SUMIDA RIVER LANTERNS)
-   ============================================================================ */
-function releaseWishLantern(customX = null) {
-  const startX = customX !== null
-    ? customX
-    : ((state.marry.x + (state.barry.active ? state.barry.x : state.marry.x)) / 2) * canvas.width + (Math.random() - 0.5) * 40;
-  const startY = Math.round(canvas.height * 0.80);
+/* Heart Constellation Coordinates for the 6 Special Tokyo Event Stars ♥ */
+function getDec19StarScreenPos(star) {
+  const isMobile = canvas.width < 540;
+  const centerX = isMobile ? canvas.width * 0.78 : canvas.width * 0.80;
+  const centerY = isMobile ? canvas.height * 0.19 : canvas.height * 0.21;
+  const halfW = isMobile ? Math.min(canvas.width * 0.155, 66) : Math.min(canvas.width * 0.11, 88);
+  const halfH = halfW * 0.90;
+  return {
+    x: centerX + star.hx * halfW,
+    y: centerY + star.hy * halfH
+  };
+}
 
+/* ============================================================================
+   PIER LANTERN & SINGLE-USE WISH BOX
+   ============================================================================ */
+function getPierLanternCoords(promenadeY) {
+  const lx = Math.round(canvas.width * 0.50);
+  const ly = promenadeY - 24;
+  return { x: lx, y: ly };
+}
+
+function drawPierLantern(promenadeY, time) {
+  state.pierLanternHitbox = null;
+  if (state.pierLanternSent) return;
+
+  const { x, y } = getPierLanternCoords(promenadeY);
+  const isReady = state.dec19Unlocked && state.barry.active;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  /* Small wooden post holder on the railing */
+  ctx.fillStyle = "#451a03";
+  ctx.fillRect(-5, 6, 10, 4);
+
+  if (isReady) {
+    const pulse = 0.42 + Math.sin(time * 0.005) * 0.16;
+    const glow = ctx.createRadialGradient(0, -4, 2, 0, -4, 24);
+    glow.addColorStop(0, `rgba(255, 200, 87, ${pulse})`);
+    glow.addColorStop(1, "rgba(255, 120, 40, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -4, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ea580c";
+    ctx.fillRect(-7, -14, 14, 18);
+    ctx.fillStyle = "#fb923c";
+    ctx.fillRect(-6, -13, 12, 16);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-4, -10, 8, 10);
+    ctx.fillStyle = "#7c2d12";
+    ctx.fillRect(-6, -15, 12, 2);
+    ctx.fillRect(-5, 4, 10, 2);
+  } else {
+    /* Dim unlit paper lantern before Barry arrives */
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-7, -14, 14, 18);
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(-5, -12, 10, 14);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-6, -15, 12, 2);
+    ctx.fillRect(-5, 4, 10, 2);
+  }
+
+  ctx.restore();
+
+  state.pierLanternHitbox = {
+    x: x - 18,
+    y: y - 24,
+    w: 36,
+    h: 34,
+    anchorX: x,
+    anchorY: y - 16
+  };
+}
+
+function openLanternWishModal() {
+  state.activeStarObj = { category: "lantern" };
+  resetStarMediaElements();
+  modalCard.classList.remove("cyan-theme");
+  photoFrame.style.display = "none";
+  modalTitle.textContent = "🏮 Sumida River Wish Lantern";
+  modalText.textContent = "Write a wish together before releasing our lantern into the Tokyo night sky:";
+
+  customContentArea.innerHTML = `
+    <textarea id="lanternWishInput" class="wish-textarea" maxlength="160" placeholder="Write your wish here...">${escapeHtml(state.pierLanternWish)}</textarea>
+    <div style="display:flex; justify-content:center; margin-bottom:8px;">
+      <button class="btn" id="sendLanternBtn">🏮 Send Lantern to the Sky</button>
+    </div>
+  `;
+
+  document.getElementById("sendLanternBtn").onclick = () => {
+    const wishVal = document.getElementById("lanternWishInput").value.trim();
+    if (!wishVal) {
+      document.getElementById("lanternWishInput").focus();
+      return;
+    }
+
+    state.pierLanternWish = wishVal;
+    state.pierLanternSent = true;
+    try {
+      localStorage.setItem(STORAGE_LANTERN_WISH_KEY, wishVal);
+      localStorage.setItem(STORAGE_LANTERN_SENT_KEY, "true");
+    } catch (_) {}
+
+    const promenadeY = Math.round(canvas.height * 0.85);
+    const { x, y } = getPierLanternCoords(promenadeY);
+    closeStarModal();
+    releaseWishLantern(x, y - 6, wishVal);
+    updateHUD();
+  };
+
+  starModal.classList.add("open");
+  setTimeout(() => {
+    const inp = document.getElementById("lanternWishInput");
+    if (inp) inp.focus();
+  }, 60);
+}
+
+function releaseWishLantern(startX, startY, wishText = "") {
   playInteractionSFX("lantern");
+  spawnPropSparks(startX, startY, "#ffd460", 16);
+
+  if (wishText) {
+    showSpeechBubble(startX, startY - 12, `🏮 "${wishText}"`, "#ffd460", 4.5);
+  }
+
   state.wishLanterns.push({
     x: Math.max(24, Math.min(canvas.width - 24, startX)),
     y: startY,
-    vy: 22 + Math.random() * 10,
+    vy: 20,
     swayPhase: Math.random() * Math.PI * 2,
-    swaySpeed: 1.4 + Math.random() * 0.6,
-    swayAmp: 12 + Math.random() * 8,
+    swaySpeed: 1.5,
+    swayAmp: 14,
     age: 0,
-    maxAge: 14
+    maxAge: 18
   });
 }
 
@@ -1489,10 +1616,10 @@ function updateAndDrawWishLanterns(dt, time) {
 
     l.y -= l.vy * dt;
     const progress = l.age / l.maxAge;
-    const scale = Math.max(0.45, 1 - progress * 0.48);
-    const alpha = progress < 0.12
-      ? progress / 0.12
-      : (progress > 0.8 ? Math.max(0, 1 - (progress - 0.8) / 0.2) : 1);
+    const scale = Math.max(0.45, 1 - progress * 0.45);
+    const alpha = progress < 0.1
+      ? progress / 0.1
+      : (progress > 0.82 ? Math.max(0, 1 - (progress - 0.82) / 0.18) : 1);
     const drawX = l.x + Math.sin(l.swayPhase + l.age * l.swaySpeed) * l.swayAmp;
 
     ctx.save();
@@ -1500,27 +1627,23 @@ function updateAndDrawWishLanterns(dt, time) {
     ctx.translate(Math.round(drawX), Math.round(l.y));
     ctx.scale(scale, scale);
 
-    /* Warm lantern aura */
-    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-    glow.addColorStop(0, "rgba(255, 200, 87, 0.55)");
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+    glow.addColorStop(0, "rgba(255, 200, 87, 0.6)");
     glow.addColorStop(1, "rgba(255, 120, 40, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Pixel paper lantern body */
     ctx.fillStyle = "#ea580c";
     ctx.fillRect(-6, -8, 12, 16);
     ctx.fillStyle = "#fb923c";
     ctx.fillRect(-5, -7, 10, 14);
     ctx.fillStyle = "#fef08a";
     ctx.fillRect(-3, -4, 6, 9);
-    /* Top & bottom rims */
     ctx.fillStyle = "#7c2d12";
     ctx.fillRect(-5, -9, 10, 2);
     ctx.fillRect(-4, 8, 8, 2);
-    /* Flickering flame core */
     if (Math.floor(time / 120) % 2 === 0) {
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(-1, 1, 2, 3);
@@ -1560,20 +1683,23 @@ function launchFirework(x, y) {
   }
 }
 
-function triggerFireworkShow(durationSec = 6.5) {
-  state.fireworkShowTimer = Math.max(state.fireworkShowTimer, durationSec);
+function triggerFireworkShow(durationSec = 6.0) {
+  /* Prevent spamming while a show is already running */
+  if (state.fireworkShowTimer > 0) return false;
+  state.fireworkShowTimer = durationSec;
   state.fireworkSpawnCooldown = 0;
+  return true;
 }
 
 function updateAndDrawFireworks(dt) {
   if (state.fireworkShowTimer > 0) {
-    state.fireworkShowTimer -= dt;
+    state.fireworkShowTimer = Math.max(0, state.fireworkShowTimer - dt);
     state.fireworkSpawnCooldown -= dt;
     if (state.fireworkSpawnCooldown <= 0) {
-      const fx = canvas.width * (0.18 + Math.random() * 0.64);
-      const fy = canvas.height * (0.12 + Math.random() * 0.28);
+      const fx = canvas.width * (0.16 + Math.random() * 0.56);
+      const fy = canvas.height * (0.13 + Math.random() * 0.28);
       launchFirework(fx, fy);
-      state.fireworkSpawnCooldown = 0.55 + Math.random() * 0.35;
+      state.fireworkSpawnCooldown = 0.60 + Math.random() * 0.32;
     }
   }
 
@@ -1599,12 +1725,15 @@ function updateAndDrawFireworks(dt) {
 }
 
 function startNewYearSkyCountdown(starObj) {
+  if (state.nyeCountdown) return;
+
+  /* Automatically hide Straw Hat constellation so countdown & fireworks have a clean sky */
+  state.hatVisible = false;
+  updateHUD();
+
   const now = getCurrentDate();
   const targetMidnight = new Date(2027, 0, 1, 0, 0, 0);
   const diffSec = Math.ceil((targetMidnight - now) / 1000);
-
-  /* If countdown is within 60 seconds before 2027-01-01 00:00:00, run live sky countdown!
-     Otherwise (e.g., already Jan 1), launch celebration fireworks immediately and open the card. */
   const startFrom = (diffSec > 0 && diffSec <= 60) ? Math.min(10, diffSec) : 10;
 
   state.nyeCountdown = {
@@ -1621,8 +1750,8 @@ function updateAndDrawNyeCountdown(dt) {
   const cd = state.nyeCountdown;
   if (!cd) return;
 
-  const cx = Math.round(canvas.width * 0.44);
-  const cy = Math.round(canvas.height * 0.22);
+  const cx = Math.round(canvas.width * 0.42);
+  const cy = Math.round(canvas.height * 0.26);
 
   if (!cd.celebrating) {
     cd.remaining -= dt;
@@ -1634,21 +1763,21 @@ function updateAndDrawNyeCountdown(dt) {
 
     if (cd.remaining <= 0) {
       cd.celebrating = true;
-      cd.celebrateTimer = 3.2;
+      cd.celebrateTimer = 3.4;
       triggerFireworkShow(7.5);
-      showSpeechBubble(cx, cy + 44, "HAPPY NEW YEAR 2027! 🎆♥", "#ffd460", 4.2);
+      showSpeechBubble(cx, cy + 48, "HAPPY NEW YEAR 2027! 🎆♥", "#ffd460", 4.2);
     } else {
       ctx.save();
-      ctx.font = "bold 54px 'Pixelify Sans', monospace";
+      ctx.font = "bold 56px 'Pixelify Sans', monospace";
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(6, 8, 24, 0.75)";
+      ctx.fillStyle = "rgba(6, 8, 24, 0.78)";
       ctx.fillText(String(currentInt), cx + 3, cy + 3);
       ctx.fillStyle = "#ffd460";
       ctx.fillText(String(currentInt), cx, cy);
 
       ctx.font = "bold 14px 'Pixelify Sans', monospace";
       ctx.fillStyle = "#6be8ff";
-      ctx.fillText("TOKYO NEW YEAR COUNTDOWN ✨", cx, cy + 24);
+      ctx.fillText("TOKYO NEW YEAR COUNTDOWN ✨", cx, cy + 26);
       ctx.restore();
     }
   } else {
@@ -1663,13 +1792,13 @@ function updateAndDrawNyeCountdown(dt) {
     if (cd.celebrateTimer <= 0) {
       const targetStar = cd.starObj;
       state.nyeCountdown = null;
-      openStarModal(targetStar, true);
+      openStarModal(targetStar);
     }
   }
 }
 
 /* ============================================================================
-   SHOOTING STAR MINI-GAME (RARE & SPECIAL)
+   SHOOTING STAR MINI-GAME
    ============================================================================ */
 function spawnShootingStar() {
   const maxSkyY = canvas.height * 0.48;
@@ -1757,7 +1886,7 @@ function catchShootingStar(ss) {
   const msg = notes[state.shootingStarNoteIndex % notes.length];
   state.shootingStarNoteIndex++;
 
-  showSpeechBubble(catchX, Math.max(78, catchY - 6), msg, "#6be8ff", 3.8);
+  showSpeechBubble(catchX, Math.max(92, catchY - 6), msg, "#6be8ff", 3.8);
 }
 
 /* ============================================================================
@@ -2071,6 +2200,9 @@ function drawTokyoLandscape(time, dt) {
     ctx.fillRect(px, railY, 4, 22);
   }
 
+  /* Draw Single-Use Pier Lantern on the Sumida River Railing */
+  drawPierLantern(promenadeY, time);
+
   const ramenW = isMobile ? 104 : 136;
   const ramenX = isMobile ? 6 : Math.round(canvas.width * 0.03);
   drawRamenStall(ramenX, promenadeY, time, isMobile);
@@ -2174,7 +2306,35 @@ function updateAndDrawAirplane(dt, time) {
   }
 }
 
-function showSpeechBubble(x, y, text, borderColor = "#ffd460", duration = 2.8) {
+/* ============================================================================
+   CENTERED TWO-LINE SPEECH BUBBLES FOR LONG TEXTS
+   ============================================================================ */
+function wrapSpeechLines(text) {
+  const clean = String(text || "").trim();
+  if (clean.length <= 28) return [clean];
+
+  const words = clean.split(/\s+/);
+  if (words.length <= 1) return [clean];
+
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const l1 = words.slice(0, i).join(" ");
+    const l2 = words.slice(i).join(" ");
+    const diff = Math.abs(l1.length - l2.length);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+
+  return [
+    words.slice(0, bestIdx).join(" "),
+    words.slice(bestIdx).join(" ")
+  ];
+}
+
+function showSpeechBubble(x, y, text, borderColor = "#ffd460", duration = 2.9) {
   state.speechBubbles = state.speechBubbles.filter(b => Math.hypot(b.x - x, b.y - y) > 40);
   state.speechBubbles.push({ x, y, text, borderColor, timer: duration, maxTimer: duration });
 }
@@ -2198,18 +2358,23 @@ function updateAndDrawSpeechBubbles(dt) {
 
     const alpha = Math.min(1, b.timer * 2);
     const floatY = b.y - (1 - b.timer / b.maxTimer) * 14;
+    const lines = wrapSpeechLines(b.text);
 
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.font = "bold 12px 'Pixelify Sans', sans-serif";
-    const textW = ctx.measureText(b.text).width;
-    const padX = 10;
-    const boxW = textW + padX * 2;
-    const boxH = 26;
+
+    const maxLineW = Math.max(...lines.map(ln => ctx.measureText(ln).width));
+    const padX = 12;
+    const padY = 8;
+    const lineHeight = 16;
+    const boxW = Math.min(canvas.width - 16, Math.round(maxLineW + padX * 2));
+    const boxH = padY * 2 + lines.length * lineHeight - 2;
+
     const drawX = Math.max(8, Math.min(canvas.width - boxW - 8, Math.round(b.x - boxW / 2)));
     const drawY = Math.max(58, Math.round(floatY - boxH));
 
-    ctx.fillStyle = "rgba(10, 15, 36, 0.95)";
+    ctx.fillStyle = "rgba(10, 15, 36, 0.96)";
     ctx.fillRect(drawX, drawY, boxW, boxH);
     ctx.strokeStyle = b.borderColor;
     ctx.lineWidth = 2;
@@ -2221,7 +2386,10 @@ function updateAndDrawSpeechBubbles(dt) {
 
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
-    ctx.fillText(b.text, drawX + boxW / 2, drawY + 17);
+    lines.forEach((ln, idx) => {
+      ctx.fillText(ln, drawX + boxW / 2, drawY + padY + 11 + idx * lineHeight);
+    });
+
     ctx.restore();
   }
 }
@@ -2242,8 +2410,11 @@ function updateAndDrawPropSparks(dt) {
   }
 }
 
+/* ============================================================================
+   CONSTELLATION LINES (STRAW HAT + 6-STAR HEART ♥)
+   ============================================================================ */
 function drawConstellationLines() {
-  const edges = [
+  const strawHatEdges = [
     [0, 1], [1, 2], [2, 3], [3, 4],
     [1, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 3]
   ];
@@ -2251,70 +2422,83 @@ function drawConstellationLines() {
   ctx.save();
   state.redRibbonHitbox = null;
 
-  if (state.discoveredStars.size === CONFIG.mainStars.length) {
-    const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
-    const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
-    const pTop = getMainStarScreenPos(CONFIG.mainStars[7]);
-    const midX = (pLeft.x + pRight.x) / 2;
-    const midY = (pLeft.y + pTop.y) / 2;
+  /* 1. Straw Hat Constellation (drawn only when state.hatVisible is true) */
+  if (state.hatVisible) {
+    if (state.discoveredStars.size === CONFIG.mainStars.length) {
+      const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
+      const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
+      const pTop = getMainStarScreenPos(CONFIG.mainStars[7]);
+      const midX = (pLeft.x + pRight.x) / 2;
+      const midY = (pLeft.y + pTop.y) / 2;
 
-    const hatGlow = ctx.createRadialGradient(midX, midY, 8, midX, midY, Math.abs(pRight.x - pLeft.x) * 1.15);
-    hatGlow.addColorStop(0, "rgba(255, 212, 96, 0.22)");
-    hatGlow.addColorStop(1, "rgba(255, 212, 96, 0)");
-    ctx.fillStyle = hatGlow;
-    ctx.beginPath();
-    ctx.arc(midX, midY, Math.abs(pRight.x - pLeft.x) * 1.15, 0, Math.PI * 2);
-    ctx.fill();
+      const hatGlow = ctx.createRadialGradient(midX, midY, 8, midX, midY, Math.abs(pRight.x - pLeft.x) * 1.15);
+      hatGlow.addColorStop(0, "rgba(255, 212, 96, 0.22)");
+      hatGlow.addColorStop(1, "rgba(255, 212, 96, 0)");
+      ctx.fillStyle = hatGlow;
+      ctx.beginPath();
+      ctx.arc(midX, midY, Math.abs(pRight.x - pLeft.x) * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    strawHatEdges.forEach(([i, j]) => {
+      const s1 = CONFIG.mainStars[i], s2 = CONFIG.mainStars[j];
+      const bothRevealed = (i < state.unlockedCount) && (j < state.unlockedCount);
+      const firstDiscovered = state.discoveredStars.has(s1.id);
+
+      if (bothRevealed && firstDiscovered) {
+        const p1 = getMainStarScreenPos(s1), p2 = getMainStarScreenPos(s2);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.strokeStyle = state.discoveredStars.size === CONFIG.mainStars.length
+          ? "rgba(255, 212, 96, 0.9)"
+          : "rgba(255, 212, 96, 0.72)";
+        ctx.lineWidth = state.discoveredStars.size === CONFIG.mainStars.length ? 2.5 : 2;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+      }
+    });
+
+    if (state.discoveredStars.size === CONFIG.mainStars.length) {
+      const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
+      const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, pLeft.y);
+      ctx.lineTo(pRight.x, pRight.y);
+      ctx.strokeStyle = "#e63946";
+      ctx.lineWidth = 7;
+      ctx.setLineDash([]);
+      ctx.stroke();
+
+      state.redRibbonHitbox = {
+        x1: pLeft.x,
+        y1: pLeft.y,
+        x2: pRight.x,
+        y2: pRight.y
+      };
+    }
   }
 
-  edges.forEach(([i, j]) => {
-    const s1 = CONFIG.mainStars[i], s2 = CONFIG.mainStars[j];
-    const bothRevealed = (i < state.unlockedCount) && (j < state.unlockedCount);
-    const firstDiscovered = state.discoveredStars.has(s1.id);
-
-    if (bothRevealed && firstDiscovered) {
-      const p1 = getMainStarScreenPos(s1), p2 = getMainStarScreenPos(s2);
+  /* 2. 6-Star Heart Constellation ♥ (connects revealed stars around the heart perimeter) */
+  const heartEdges = [
+    [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]
+  ];
+  heartEdges.forEach(([i, j]) => {
+    if (i < state.dec19UnlockedCount && j < state.dec19UnlockedCount) {
+      const p1 = getDec19StarScreenPos(CONFIG.dec19Stars[i]);
+      const p2 = getDec19StarScreenPos(CONFIG.dec19Stars[j]);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
-      ctx.strokeStyle = state.discoveredStars.size === CONFIG.mainStars.length
-        ? "rgba(255, 212, 96, 0.9)"
-        : "rgba(255, 212, 96, 0.72)";
-      ctx.lineWidth = state.discoveredStars.size === CONFIG.mainStars.length ? 2.5 : 2;
-      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = state.dec19UnlockedCount === CONFIG.dec19Stars.length
+        ? "rgba(255, 117, 160, 0.85)"
+        : "rgba(107, 232, 255, 0.78)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
       ctx.stroke();
     }
   });
 
-  if (state.discoveredStars.size === CONFIG.mainStars.length) {
-    const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
-    const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
-    ctx.beginPath();
-    ctx.moveTo(pLeft.x, pLeft.y);
-    ctx.lineTo(pRight.x, pRight.y);
-    ctx.strokeStyle = "#e63946";
-    ctx.lineWidth = 7;
-    ctx.setLineDash([]);
-    ctx.stroke();
-
-    state.redRibbonHitbox = {
-      x1: pLeft.x,
-      y1: pLeft.y,
-      x2: pRight.x,
-      y2: pRight.y
-    };
-  }
-
-  for (let i = 0; i < state.dec19UnlockedCount - 1; i++) {
-    const d1 = CONFIG.dec19Stars[i], d2 = CONFIG.dec19Stars[i + 1];
-    ctx.beginPath();
-    ctx.moveTo(d1.x * canvas.width, d1.y * canvas.height);
-    ctx.lineTo(d2.x * canvas.width, d2.y * canvas.height);
-    ctx.strokeStyle = "rgba(107, 232, 255, 0.75)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-  }
   ctx.restore();
 }
 
@@ -2408,23 +2592,26 @@ function updateAndRender(time) {
   updateAndDrawFireworks(dt);
   updateAndDrawNyeCountdown(dt);
 
-  const nextMainStarId = state.unlockedCount;
-  for (let i = 0; i < state.unlockedCount; i++) {
-    const star = CONFIG.mainStars[i];
-    const pos = getMainStarScreenPos(star);
-    const isDiscovered = state.discoveredStars.has(star.id);
-    const isNextTarget = !isDiscovered && (star.id === nextMainStarId);
-    drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, null, true, time);
+  /* Render Straw Hat Stars only if state.hatVisible is true */
+  if (state.hatVisible) {
+    const nextMainStarId = state.unlockedCount;
+    for (let i = 0; i < state.unlockedCount; i++) {
+      const star = CONFIG.mainStars[i];
+      const pos = getMainStarScreenPos(star);
+      const isDiscovered = state.discoveredStars.has(star.id);
+      const isNextTarget = !isDiscovered && (star.id === nextMainStarId);
+      drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, null, true, time);
+    }
   }
 
+  /* Render 6-Star Heart Constellation */
   for (let i = 0; i < state.dec19UnlockedCount; i++) {
     const star = CONFIG.dec19Stars[i];
-    const sx = star.x * canvas.width;
-    const sy = star.y * canvas.height;
+    const pos = getDec19StarScreenPos(star);
     const isVisited = state.dec19Visited.has(star.id);
     const dateReady = isEventDateUnlocked(star.type);
     const isNext19 = !isVisited && dateReady && (i === state.dec19UnlockedCount - 1);
-    drawPixelStar(sx, sy, isVisited, isNext19, true, star.label, dateReady, time);
+    drawPixelStar(pos.x, pos.y, isVisited, isNext19, true, star.label, dateReady, time);
   }
 
   const { promenadeY } = drawTokyoLandscape(time, dt);
@@ -2451,7 +2638,11 @@ function updateAndRender(time) {
       if (state.marry.pendingZone) {
         const zoneToTrigger = state.marry.pendingZone;
         state.marry.pendingZone = null;
-        triggerZoneEffect(zoneToTrigger);
+        if (zoneToTrigger.id === "pierLantern") {
+          openLanternWishModal();
+        } else {
+          triggerZoneEffect(zoneToTrigger);
+        }
       } else if (state.marry.pendingStar) {
         const starToWatch = state.marry.pendingStar;
         state.marry.pendingStar = null;
@@ -2463,7 +2654,7 @@ function updateAndRender(time) {
 
         const targetPos = starToWatch.category === "main"
           ? getMainStarScreenPos(starToWatch)
-          : { x: starToWatch.x * canvas.width, y: starToWatch.y * canvas.height };
+          : getDec19StarScreenPos(starToWatch);
 
         spawnStardust(targetPos.x, targetPos.y, state.marry.x * canvas.width, promenadeY - 36);
 
@@ -2679,7 +2870,11 @@ function queueBuildingInteraction(zone) {
 
   if (Math.abs(state.marry.x - targetX) <= 0.018 && !state.marry.walking) {
     state.marry.pendingZone = null;
-    triggerZoneEffect(zone);
+    if (zone.id === "pierLantern") {
+      openLanternWishModal();
+    } else {
+      triggerZoneEffect(zone);
+    }
   } else {
     setMarryWalkDestination(targetX);
     state.marry.pendingZone = zone;
@@ -2713,7 +2908,7 @@ function startStarInteraction(starObj, targetX, promenadeY) {
 
     const targetPos = starObj.category === "main"
       ? getMainStarScreenPos(starObj)
-      : { x: starObj.x * canvas.width, y: starObj.y * canvas.height };
+      : getDec19StarScreenPos(starObj);
 
     spawnStardust(targetPos.x, targetPos.y, state.marry.x * canvas.width, promenadeY - 36);
     state.starRevealTimer = setTimeout(() => {
@@ -2745,33 +2940,34 @@ canvas.addEventListener("click", (e) => {
   const hitRadius = 26;
   const promenadeY = Math.round(canvas.height * 0.85);
 
-  /* 1. Constellation & Tokyo Event Stars */
+  /* 1. Constellation & Heart Event Stars */
   let closestTarget = null;
   let minDist = hitRadius;
 
-  for (let i = 0; i < state.unlockedCount; i++) {
-    const star = CONFIG.mainStars[i];
-    const pos = getMainStarScreenPos(star);
-    const dist = Math.hypot(clickX - pos.x, clickY - pos.y);
-    if (dist <= minDist) {
-      minDist = dist;
-      closestTarget = {
-        star: { ...star, category: "main" },
-        targetX: Math.max(0.14, Math.min(0.84, pos.x / canvas.width))
-      };
+  if (state.hatVisible) {
+    for (let i = 0; i < state.unlockedCount; i++) {
+      const star = CONFIG.mainStars[i];
+      const pos = getMainStarScreenPos(star);
+      const dist = Math.hypot(clickX - pos.x, clickY - pos.y);
+      if (dist <= minDist) {
+        minDist = dist;
+        closestTarget = {
+          star: { ...star, category: "main" },
+          targetX: Math.max(0.14, Math.min(0.84, pos.x / canvas.width))
+        };
+      }
     }
   }
 
   for (let i = 0; i < state.dec19UnlockedCount; i++) {
     const star = CONFIG.dec19Stars[i];
-    const sx = star.x * canvas.width;
-    const sy = star.y * canvas.height;
-    const dist = Math.hypot(clickX - sx, clickY - sy);
+    const pos = getDec19StarScreenPos(star);
+    const dist = Math.hypot(clickX - pos.x, clickY - pos.y);
     if (dist <= minDist) {
       minDist = dist;
       closestTarget = {
         star: { ...star, category: "dec19" },
-        targetX: Math.min(0.82, star.x)
+        targetX: Math.min(0.82, pos.x / canvas.width)
       };
     }
   }
@@ -2781,15 +2977,19 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
-  /* 2. Straw Hat Red Ribbon Fireworks (Post-Unlock & 11 Stars Completed) */
-  if (state.redRibbonHitbox) {
+  /* 2. Straw Hat Red Ribbon Fireworks (Single-trigger & Auto-hides Straw Hat so stars don't overlap) */
+  if (state.hatVisible && state.redRibbonHitbox) {
     const rb = state.redRibbonHitbox;
     if (distToSegment(clickX, clickY, rb.x1, rb.y1, rb.x2, rb.y2) <= 18) {
-      if (state.dec19Unlocked) {
-        triggerFireworkShow(5.5);
-        showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Straw Hat Fireworks! 👒🎆", "#ffd460", 3.0);
-      } else {
+      if (!state.dec19Unlocked) {
         showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Unlock Dec 19 first to ignite the ribbon! 🔒", "#ffd460", 2.8);
+      } else if (state.fireworkShowTimer <= 0) {
+        const started = triggerFireworkShow(5.5);
+        if (started) {
+          state.hatVisible = false;
+          updateHUD();
+          showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Straw Hat Fireworks! 👒🎆", "#ffd460", 3.0);
+        }
       }
       return;
     }
@@ -2813,7 +3013,28 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 4. Tap on Marry or Barry */
+  /* 4. Single-Use Pier Lantern on Sumida River Railing */
+  if (state.pierLanternHitbox && !state.pierLanternSent) {
+    const lh = state.pierLanternHitbox;
+    if (
+      clickX >= lh.x &&
+      clickX <= lh.x + lh.w &&
+      clickY >= lh.y &&
+      clickY <= lh.y + lh.h
+    ) {
+      if (!state.dec19Unlocked || !state.barry.active) {
+        showSpeechBubble(lh.anchorX, lh.anchorY, "Unlocks when Barry arrives in Tokyo! 🔒", "#6be8ff", 2.8);
+      } else {
+        queueBuildingInteraction({
+          id: "pierLantern",
+          walkTargetX: lh.anchorX / canvas.width
+        });
+      }
+      return;
+    }
+  }
+
+  /* 5. Tap on Marry or Barry */
   for (const hb of state.characterHitboxes) {
     if (
       clickX >= hb.x - 6 &&
@@ -2826,18 +3047,12 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 5. Tokyo Shops & Tokyo Tower */
+  /* 6. Tokyo Shops & Tokyo Tower */
   for (const zone of state.interactiveZones) {
     if (clickX >= zone.x && clickX <= zone.x + zone.w && clickY >= zone.y && clickY <= zone.y + zone.h) {
       queueBuildingInteraction(zone);
       return;
     }
-  }
-
-  /* 6. Tap Sumida River Railing to Release Wish Lantern (Post-Unlock) */
-  if (state.dec19Unlocked && clickY >= promenadeY - 34 && clickY <= promenadeY - 4) {
-    releaseWishLantern(clickX);
-    return;
   }
 
   /* 7. Walk along the promenade */
@@ -3083,7 +3298,7 @@ eventPhotoInput.addEventListener("change", async (e) => {
   e.target.value = "";
 });
 
-function openStarModal(star, skipNyeCheck = false) {
+function openStarModal(star) {
   state.activeStarObj = star;
   customContentArea.innerHTML = "";
   modalTitle.textContent = star.title;
@@ -3132,7 +3347,6 @@ function openStarModal(star, skipNyeCheck = false) {
         }
       };
     } else {
-      /* Check date locks for Christmas (Dec 25), Comiket (Dec 29), and New Year (Dec 31 23:55+) */
       if (!isEventDateUnlocked(star.type)) {
         renderDateLockedTeaser(star);
       } else {
@@ -3480,9 +3694,10 @@ replayPixelBtn.onclick = () => {
 document.getElementById("closeModalBtn").onclick = closeStarModal;
 document.getElementById("okModalBtn").onclick = closeStarModal;
 
-document.getElementById("lanternBtn").onclick = () => {
-  getAudioContext();
-  releaseWishLantern();
+/* Toggle Straw Hat Constellation button */
+document.getElementById("toggleHatBtn").onclick = () => {
+  state.hatVisible = !state.hatVisible;
+  updateHUD();
 };
 
 /* Date Simulator Controls */
@@ -3518,6 +3733,8 @@ document.getElementById("resetTestBtn").onclick = () => {
   localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
   localStorage.removeItem(STORAGE_COUPONS_KEY);
   localStorage.removeItem(STORAGE_EVENT_MEDIA_KEY);
+  localStorage.removeItem(STORAGE_LANTERN_SENT_KEY);
+  localStorage.removeItem(STORAGE_LANTERN_WISH_KEY);
   localStorage.removeItem("mel_dec19_reunion_photo_v1");
   localStorage.removeItem("mel_dec19_reunion_note_v1");
   location.reload();
@@ -3527,46 +3744,32 @@ function updateHUD() {
   const total = CONFIG.mainStars.length;
   document.getElementById("starCounter").textContent = `★ ${state.discoveredStars.size} / ${total}`;
 
-  const lanternBtn = document.getElementById("lanternBtn");
-  lanternBtn.style.display = state.dec19Unlocked ? "inline-block" : "none";
+  const toggleHatBtn = document.getElementById("toggleHatBtn");
+  if (!state.hatVisible || state.dec19Unlocked) {
+    toggleHatBtn.style.display = "inline-block";
+    toggleHatBtn.textContent = state.hatVisible ? "👒 HIDE HAT" : "👒 SHOW HAT";
+  } else {
+    toggleHatBtn.style.display = "none";
+  }
+
+  const banner = document.getElementById("constellationBanner");
+  const hintBar = document.getElementById("hintBar");
 
   if (state.discoveredStars.size === total) {
-    document.getElementById("constellationBanner").style.display = "block";
-    document.getElementById("hintBar").textContent = state.dec19Unlocked
-      ? "Tap the red ribbon for fireworks or release a wish lantern! 🏮🎆"
-      : "Straw Hat completed! Check out the 19.12 star at the top right ✨";
+    banner.style.display = state.hatVisible ? "block" : "none";
+    if (state.dec19Unlocked) {
+      hintBar.innerHTML = state.pierLanternSent
+        ? "Explore the Heart Constellation ♥<br/>or Tokyo shops ✨"
+        : "Tap the pier lantern to send a wish 🏮<br/>or explore the Heart stars ♥";
+    } else {
+      hintBar.innerHTML = "Straw Hat completed!<br/>Tap the 19.12 star at the top right ✨";
+    }
+  } else {
+    banner.style.display = "none";
+    hintBar.innerHTML = "Tap the stars, shops,<br/>or characters ✨";
   }
 }
 updateHUD();
-
-const musicToggleBtn = document.getElementById("musicToggleBtn");
-const bgMusic = document.getElementById("bgMusic");
-
-function startFallbackSynth() {
-  const ctx = getAudioContext();
-  const notes = [523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 783.99];
-  let step = 0;
-  state.synthTimer = setInterval(() => {
-    if (!state.musicPlaying) return;
-    playTone(ctx, notes[step % notes.length], ctx.currentTime, 0.55, "triangle", 0.04);
-    step++;
-  }, 620);
-}
-
-function stopSynth() {
-  if (state.synthTimer) { clearInterval(state.synthTimer); state.synthTimer = null; }
-}
-
-musicToggleBtn.onclick = () => {
-  state.musicPlaying = !state.musicPlaying;
-  musicToggleBtn.textContent = state.musicPlaying ? "♪ ON" : "♪ MUSIC";
-  if (state.musicPlaying) {
-    bgMusic.play().catch(() => startFallbackSynth());
-  } else {
-    bgMusic.pause();
-    stopSynth();
-  }
-};
 </script>
 </body>
 </html>
