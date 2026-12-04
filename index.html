@@ -274,6 +274,7 @@
       font-family: inherit;
       font-size: 15px;
       outline: none;
+      user-select: text;
     }
 
     .coupon-list {
@@ -315,7 +316,7 @@
 
     .polaroid-card {
       background: #f8f9fa;
-      padding: 12px 12px 20px 12px;
+      padding: 12px 12px 16px 12px;
       color: #111;
       text-align: center;
       margin-bottom: 12px;
@@ -325,7 +326,7 @@
     .polaroid-slot {
       background: #151d38;
       min-height: 185px;
-      max-height: 52vh;
+      max-height: 48vh;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -337,9 +338,61 @@
     .polaroid-slot img {
       width: 100%;
       height: auto;
-      max-height: 52vh;
+      max-height: 48vh;
       object-fit: contain;
       display: block;
+    }
+
+    .polaroid-caption-area {
+      margin-top: 10px;
+      padding: 6px 8px;
+      border-top: 1px dashed rgba(17, 24, 39, 0.22);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .polaroid-caption-area:hover {
+      background: rgba(14, 20, 46, 0.06);
+    }
+
+    .polaroid-note-text {
+      font-weight: 700;
+      font-size: 14px;
+      color: #111827;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .polaroid-sub-hint {
+      font-size: 11px;
+      color: #4b5563;
+      margin-top: 3px;
+    }
+
+    .polaroid-note-editor {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+      background: #070c1f;
+      border: 2px solid var(--cyan);
+      padding: 10px;
+    }
+
+    .polaroid-note-editor.open {
+      display: flex;
+    }
+
+    .polaroid-note-input {
+      width: 100%;
+      background: #0d1533;
+      border: 1px solid rgba(107, 232, 255, 0.5);
+      color: #fff;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      user-select: text;
     }
 
     .upload-row {
@@ -370,7 +423,7 @@
   </div>
 
   <div class="hint-bar" id="hintBar">
-    Yıldızlara veya Tokyo'daki dükkanlara dokun ✨
+    Yıldızlara, dükkanlara veya karakterlere dokun ✨
   </div>
 
   <div class="modal-backdrop" id="starModal">
@@ -498,6 +551,42 @@ const CONFIG = {
       "Tokyo Tower: 333m ✨",
       "19 Aralık'ta yakından göreceğiz! 🗼",
       "Gece ışıkları parlıyor ✨"
+    ]
+  },
+
+  shootingStarNotes: [
+    "🌠 Dilek Yakalandı: İyi ki doğdun, iyi ki varsın Mel! ♥",
+    "🌠 Dilek Yakalandı: Seninle her yer Grand Line gibi macera! 👒",
+    "🌠 Dilek Yakalandı: Tokyo'nun en parlak yıldızı sensin ✨",
+    "🌠 Dilek Yakalandı: 19 Aralık geri sayımı hızlandı! ✈️",
+    "🌠 Dilek Yakalandı: Gülüşün bütün geceyi aydınlatıyor 💛",
+    "🌠 Dilek Yakalandı: Birlikte nice yeni rotalara & anılara! 🗼",
+    "🌠 Dilek Yakalandı: Kalbim seni her evrende seçer ⚡♥",
+    "🌠 Dilek Yakalandı: Bugün dilediğin her şey gerçek olsun! ✨"
+  ],
+
+  characterDialogues: {
+    melSolo: [
+      "Tokyo gecesi çok güzel parlıyor! ✨",
+      "Bakalım sıradaki yıldızda hangi anımız var? 🌟",
+      "19 Aralık çabuk gelsin artık... ✈️",
+      "Canım sıcak bir ramen çekti sanki 🍜",
+      "Hasır Şapka takımyıldızını tamamlayacağım! 👒",
+      "Poké Center'daki Pikachu çok tatlı ⚡"
+    ],
+    melWithBaran: [
+      "Sonunda geldin Baran! ♥",
+      "Tokyo'yu birlikte gezmek çok güzel ✨",
+      "Hadi sıradaki yıldızı birlikte izleyelim 🌟",
+      "Kuponlarımı akıllıca kullanacağım 🎟️😉",
+      "Ramen ısmarlıyorsun değil mi? 🍜♥"
+    ],
+    baran: [
+      "İyi ki doğdun güzelim! ♥",
+      "Haneda'dan iner inmez yanına koştum ✈️",
+      "Sen nereye istersen rotamız orası! 🗺️",
+      "Gachapon'dan sana altın rozet çıkaracağım 👒",
+      "Seninle Tokyo'da olmak en güzel hayaldi ✨"
     ]
   }
 };
@@ -731,7 +820,6 @@ function buildTransparentSpriteCanvas(img) {
             }
             const nIdx = n * 4;
             if (data[nIdx + 3] > 0 && !isEnclosedWhiteGap(nIdx)) {
-              /* Komşu piksel sıcak ten rengiyse bu alan yüz içi detaydır, dokunma */
               if (data[nIdx] > 135 && (data[nIdx] - data[nIdx + 2]) > 24) {
                 touchesProtectedOrSkin = true;
               }
@@ -877,7 +965,12 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
     ctx.fillStyle = rectKey.startsWith("mel") ? "#dc2638" : "#58603f";
     ctx.fillRect(Math.round(centerX - w / 2), Math.round(groundY - targetH), Math.round(w), Math.round(targetH));
     ctx.restore();
-    return Math.round(groundY - targetH);
+    return {
+      topY: Math.round(groundY - targetH),
+      leftX: Math.round(centerX - w / 2),
+      rightX: Math.round(centerX + w / 2),
+      bottomY: Math.round(groundY)
+    };
   }
 
   const sw0 = transparentSpriteCanvas.width;
@@ -926,7 +1019,12 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
   }
   ctx.restore();
 
-  return visibleTopY;
+  return {
+    topY: visibleTopY,
+    leftX: Math.round(centerX - targetW * 0.45),
+    rightX: Math.round(centerX + targetW * 0.45),
+    bottomY: Math.round(groundY)
+  };
 }
 
 function drawBenchFromSheet(rectKey, centerX, groundY, targetH) {
@@ -973,7 +1071,12 @@ function drawBenchFromSheet(rectKey, centerX, groundY, targetH) {
   }
   ctx.restore();
 
-  return visibleTopY;
+  return {
+    topY: visibleTopY,
+    leftX: Math.round(centerX - benchW * 0.48),
+    rightX: Math.round(centerX + benchW * 0.48),
+    bottomY: Math.round(groundY)
+  };
 }
 
 /* ============================================================================
@@ -1102,6 +1205,13 @@ function playInteractionSFX(zoneId) {
     } else if (zoneId === "star") {
       playTone(ctx, 783.99, now, 0.14, "triangle", 0.07);
       playTone(ctx, 1046.50, now + 0.11, 0.26, "triangle", 0.07);
+    } else if (zoneId === "shootingStar") {
+      [1046.50, 1318.51, 1567.98, 2093.00].forEach((f, idx) => {
+        playTone(ctx, f, now + idx * 0.06, 0.32, "sine", 0.07);
+      });
+    } else if (zoneId === "character") {
+      playTone(ctx, 587.33, now, 0.08, "triangle", 0.07);
+      playTone(ctx, 783.99, now + 0.07, 0.12, "triangle", 0.07);
     } else if (zoneId === "airplane") {
       playTone(ctx, 320, now, 0.9, "sine", 0.04, 140);
     }
@@ -1117,6 +1227,7 @@ const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v10";
 const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v10";
 const STORAGE_COUPONS_KEY = "mel_used_coupons_v10";
 const STORAGE_REUNION_PHOTO_KEY = "mel_dec19_reunion_photo_v1";
+const STORAGE_REUNION_NOTE_KEY = "mel_dec19_reunion_note_v1";
 
 function computeContiguousUnlockedCount(discoveredSet) {
   let contiguous = 0;
@@ -1143,6 +1254,7 @@ const state = {
   dec19Visited: new Set(savedDec19Visited),
   usedCoupons: new Set(JSON.parse(localStorage.getItem(STORAGE_COUPONS_KEY) || "[]")),
   reunionPhotoDataUrl: localStorage.getItem(STORAGE_REUNION_PHOTO_KEY) || "",
+  reunionNote: localStorage.getItem(STORAGE_REUNION_NOTE_KEY) || "",
   coupleBenchMode: "gaze",
   coupleBenchModeIndex: 0,
   starRevealTimer: null,
@@ -1159,6 +1271,11 @@ const state = {
     active: savedDec19Unlocked, x: savedDec19Unlocked ? 0.515 : 1.15, targetX: 0.515,
     facing: -1, walking: false, walkTimer: 0
   },
+  characterHitboxes: [],
+  characterDialogueIndex: { mel: 0, baran: 0 },
+  shootingStar: null,
+  nextShootingStarTimer: 4.5,
+  shootingStarNoteIndex: 0,
   airplane: null,
   speechBubbles: [],
   propSparks: [],
@@ -1238,6 +1355,99 @@ function getMainStarScreenPos(star) {
   const halfW = Math.min(canvas.width * 0.36, 220);
   const halfH = Math.max(halfW * 0.72, canvas.height * 0.13);
   return { x: centerX + star.hx * halfW, y: centerY + star.hy * halfH };
+}
+
+/* ============================================================================
+   KAYAN YILDIZ YAKALAMA MİNİ OYUNU
+   ============================================================================ */
+function spawnShootingStar() {
+  const maxSkyY = canvas.height * 0.48;
+  const fromLeft = Math.random() < 0.5;
+  const startX = fromLeft ? -24 : canvas.width + 24;
+  const startY = 48 + Math.random() * Math.max(60, maxSkyY * 0.55);
+  const endX = fromLeft ? canvas.width + 40 : -40;
+  const endY = startY + 55 + Math.random() * 75;
+
+  state.shootingStar = {
+    x: startX,
+    y: startY,
+    startX,
+    startY,
+    endX,
+    endY,
+    progress: 0,
+    duration: 3.6,
+    trail: []
+  };
+}
+
+function updateAndDrawShootingStar(dt, time) {
+  if (!state.shootingStar) {
+    state.nextShootingStarTimer -= dt;
+    if (state.nextShootingStarTimer <= 0) {
+      spawnShootingStar();
+      state.nextShootingStarTimer = 11 + Math.random() * 6;
+    }
+    return;
+  }
+
+  const ss = state.shootingStar;
+  ss.progress += dt / ss.duration;
+  const t = ss.progress;
+
+  if (t >= 1) {
+    state.shootingStar = null;
+    return;
+  }
+
+  ss.x = ss.startX + (ss.endX - ss.startX) * t;
+  ss.y = ss.startY + (ss.endY - ss.startY) * t + Math.sin(t * Math.PI) * 14;
+
+  ss.trail.push({ x: ss.x, y: ss.y, alpha: 1 });
+  if (ss.trail.length > 16) ss.trail.shift();
+
+  ctx.save();
+  for (let i = 0; i < ss.trail.length; i++) {
+    const pt = ss.trail[i];
+    const ratio = (i + 1) / ss.trail.length;
+    const sz = Math.max(2, Math.round(ratio * 5));
+    ctx.fillStyle = i % 2 === 0
+      ? `rgba(255, 212, 96, ${ratio * 0.85})`
+      : `rgba(107, 232, 255, ${ratio * 0.8})`;
+    ctx.fillRect(Math.round(pt.x - sz / 2), Math.round(pt.y - sz / 2), sz, sz);
+  }
+
+  /* Kayan yıldız başı */
+  const hx = Math.round(ss.x);
+  const hy = Math.round(ss.y);
+  const pulse = Math.sin(time * 0.02) > 0 ? 1 : 0;
+
+  ctx.fillStyle = "rgba(255, 243, 176, 0.35)";
+  ctx.fillRect(hx - 8 - pulse, hy - 8 - pulse, 16 + pulse * 2, 16 + pulse * 2);
+
+  ctx.fillStyle = "#ffd460";
+  ctx.fillRect(hx - 3, hy - 7, 6, 14);
+  ctx.fillRect(hx - 7, hy - 3, 14, 6);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(hx - 3, hy - 3, 6, 6);
+  ctx.restore();
+}
+
+function catchShootingStar(ss) {
+  const catchX = ss.x;
+  const catchY = ss.y;
+  state.shootingStar = null;
+  state.nextShootingStarTimer = 10 + Math.random() * 5;
+
+  playInteractionSFX("shootingStar");
+  spawnPropSparks(catchX, catchY, "#ffd460", 16);
+  spawnPropSparks(catchX, catchY, "#6be8ff", 12);
+
+  const notes = CONFIG.shootingStarNotes;
+  const msg = notes[state.shootingStarNoteIndex % notes.length];
+  state.shootingStarNoteIndex++;
+
+  showSpeechBubble(catchX, Math.max(78, catchY - 6), msg, "#6be8ff", 3.8);
 }
 
 /* ============================================================================
@@ -1653,9 +1863,9 @@ function updateAndDrawAirplane(dt, time) {
   }
 }
 
-function showSpeechBubble(x, y, text, borderColor = "#ffd460") {
+function showSpeechBubble(x, y, text, borderColor = "#ffd460", duration = 2.8) {
   state.speechBubbles = state.speechBubbles.filter(b => Math.hypot(b.x - x, b.y - y) > 40);
-  state.speechBubbles.push({ x, y, text, borderColor, timer: 2.6, maxTimer: 2.6 });
+  state.speechBubbles.push({ x, y, text, borderColor, timer: duration, maxTimer: duration });
 }
 
 function spawnPropSparks(x, y, color, count = 12) {
@@ -1827,6 +2037,30 @@ function setMelWalkDestination(targetX) {
   }
 }
 
+function triggerCharacterDialogue(who) {
+  playInteractionSFX("character");
+
+  if (who === "baran") {
+    const list = CONFIG.characterDialogues.baran;
+    const msg = list[state.characterDialogueIndex.baran % list.length];
+    state.characterDialogueIndex.baran++;
+    const bx = state.baran.x * canvas.width;
+    const by = Math.round(canvas.height * 0.85) - 96;
+    spawnPropSparks(bx, by + 18, "#6be8ff", 8);
+    showSpeechBubble(bx, by, msg, "#6be8ff", 2.9);
+  } else {
+    const list = state.baran.active
+      ? CONFIG.characterDialogues.melWithBaran
+      : CONFIG.characterDialogues.melSolo;
+    const msg = list[state.characterDialogueIndex.mel % list.length];
+    state.characterDialogueIndex.mel++;
+    const mx = state.mel.x * canvas.width;
+    const my = Math.round(canvas.height * 0.85) - 86;
+    spawnPropSparks(mx, my + 18, "#ff85a1", 8);
+    showSpeechBubble(mx, my, msg, "#ff85a1", 2.9);
+  }
+}
+
 function updateAndRender(time) {
   const dt = Math.min((time - state.lastFrameTime) / 1000, 0.05);
   state.lastFrameTime = time;
@@ -1840,6 +2074,7 @@ function updateAndRender(time) {
     ctx.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
   });
 
+  updateAndDrawShootingStar(dt, time);
   drawConstellationLines();
 
   const nextMainStarId = state.unlockedCount;
@@ -1965,6 +2200,7 @@ function updateAndRender(time) {
     spriteBounds.coupleHoldingHands.hasContent
   );
 
+  state.characterHitboxes = [];
   let emoteOrigin = null;
 
   if (isSeatedTogether) {
@@ -1973,16 +2209,30 @@ function updateAndRender(time) {
     const benchKey = state.coupleBenchMode === "kiss"
       ? "benchKiss"
       : (state.coupleBenchMode === "smile" ? "benchSmile" : "benchGaze");
-    const visibleTopY = drawBenchFromSheet(benchKey, midX, groundLineY, melH);
-    emoteOrigin = { x: midX, y: visibleTopY - 4, mode: state.coupleBenchMode };
+    const box = drawBenchFromSheet(benchKey, midX, groundLineY, melH);
+    emoteOrigin = { x: midX, y: box.topY - 4, mode: state.coupleBenchMode };
+
+    state.characterHitboxes.push(
+      { who: "mel",   x: box.leftX, y: box.topY, w: midX - box.leftX, h: box.bottomY - box.topY },
+      { who: "baran", x: midX,      y: box.topY, w: box.rightX - midX, h: box.bottomY - box.topY }
+    );
   } else if (isSeatedSolo) {
-    const visibleTopY = drawBenchFromSheet("melSoloBench", melDrawX, groundLineY, melH);
-    emoteOrigin = { x: melDrawX, y: visibleTopY - 4, mode: "solo" };
+    const box = drawBenchFromSheet("melSoloBench", melDrawX, groundLineY, melH);
+    emoteOrigin = { x: melDrawX, y: box.topY - 4, mode: "solo" };
+
+    state.characterHitboxes.push({
+      who: "mel", x: box.leftX, y: box.topY, w: box.rightX - box.leftX, h: box.bottomY - box.topY
+    });
   } else if (isStandingTogether && hasHoldingHandsSprite) {
     const baranDrawX = state.baran.x * canvas.width;
     const midX = (melDrawX + baranDrawX) / 2;
-    const visibleTopY = drawSheetFrame("coupleHoldingHands", midX, melDrawY, coupleStandH);
-    emoteOrigin = { x: midX, y: visibleTopY - 4, mode: "standing" };
+    const box = drawSheetFrame("coupleHoldingHands", midX, melDrawY, coupleStandH);
+    emoteOrigin = { x: midX, y: box.topY - 4, mode: "standing" };
+
+    state.characterHitboxes.push(
+      { who: "mel",   x: box.leftX, y: box.topY, w: midX - box.leftX, h: box.bottomY - box.topY },
+      { who: "baran", x: midX,      y: box.topY, w: box.rightX - midX, h: box.bottomY - box.topY }
+    );
   } else {
     const melStepIdx = Math.floor(state.mel.walkTimer * 6.5) % 4;
     const melLeftCycle = ["melWalkLeftA", "melIdleLeft", "melWalkLeftB", "melIdleLeft"];
@@ -1992,7 +2242,10 @@ function updateAndRender(time) {
       : "melIdleFront";
     const melStepBob = state.mel.walking && (melStepIdx === 0 || melStepIdx === 2) ? -2 : 0;
 
-    drawSheetFrame(melKey, melDrawX, melDrawY + melStepBob, melH);
+    const melBox = drawSheetFrame(melKey, melDrawX, melDrawY + melStepBob, melH);
+    state.characterHitboxes.push({
+      who: "mel", x: melBox.leftX, y: melBox.topY, w: melBox.rightX - melBox.leftX, h: melBox.bottomY - melBox.topY
+    });
 
     if (state.baran.active) {
       const baranStepIdx = Math.floor(state.baran.walkTimer * 6.5) % 4;
@@ -2004,7 +2257,10 @@ function updateAndRender(time) {
       const baranStepBob = state.baran.walking && (baranStepIdx === 0 || baranStepIdx === 2) ? -2 : 0;
       const baranDrawX = state.baran.x * canvas.width;
 
-      drawSheetFrame(baranKey, baranDrawX, melDrawY + baranStepBob, baranH);
+      const baranBox = drawSheetFrame(baranKey, baranDrawX, melDrawY + baranStepBob, baranH);
+      state.characterHitboxes.push({
+        who: "baran", x: baranBox.leftX, y: baranBox.topY, w: baranBox.rightX - baranBox.leftX, h: baranBox.bottomY - baranBox.topY
+      });
 
       if (isStandingTogether) {
         const midX = (melDrawX + baranDrawX) / 2;
@@ -2133,6 +2389,7 @@ canvas.addEventListener("click", (e) => {
   const hitRadius = 26;
   const promenadeY = Math.round(canvas.height * 0.85);
 
+  /* 1. Sabit yıldızları kontrol et */
   let closestTarget = null;
   let minDist = hitRadius;
 
@@ -2168,6 +2425,38 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
+  /* 2. Kayan yıldız yakalama kontrolü */
+  if (state.shootingStar) {
+    const ss = state.shootingStar;
+    let caught = Math.hypot(clickX - ss.x, clickY - ss.y) <= 38;
+    if (!caught) {
+      for (let i = Math.max(0, ss.trail.length - 6); i < ss.trail.length; i++) {
+        if (Math.hypot(clickX - ss.trail[i].x, clickY - ss.trail[i].y) <= 28) {
+          caught = true;
+          break;
+        }
+      }
+    }
+    if (caught) {
+      catchShootingStar(ss);
+      return;
+    }
+  }
+
+  /* 3. Mel veya Baran karakterine dokunma kontrolü */
+  for (const hb of state.characterHitboxes) {
+    if (
+      clickX >= hb.x - 6 &&
+      clickX <= hb.x + hb.w + 6 &&
+      clickY >= hb.y - 6 &&
+      clickY <= hb.y + hb.h + 6
+    ) {
+      triggerCharacterDialogue(hb.who);
+      return;
+    }
+  }
+
+  /* 4. Tokyo dükkanları & Tokyo Tower kontrolü */
   for (const zone of state.interactiveZones) {
     if (clickX >= zone.x && clickX <= zone.x + zone.w && clickY >= zone.y && clickY <= zone.y + zone.h) {
       queueBuildingInteraction(zone);
@@ -2175,6 +2464,7 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
+  /* 5. Sahil yolunda yürüme */
   if (clickY > canvas.height * 0.62) {
     clearPendingStarReveal();
     setMelWalkDestination(Math.max(0.12, Math.min(0.88, clickX / canvas.width)));
@@ -2184,7 +2474,7 @@ canvas.addEventListener("click", (e) => {
 });
 
 /* ============================================================================
-   MODAL, PİKSELDEN HD'YE GEÇİŞ EFEKTİ, ANINDA STREAMING VİDEO & POLAROID
+   MODAL, PİKSELDEN HD'YE GEÇİŞ EFEKTİ, ANINDA STREAMING VİDEO & POLAROID NOT
    ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
@@ -2200,6 +2490,15 @@ const revealCanvasEl = document.getElementById("revealCanvas");
 const customContentArea = document.getElementById("customContentArea");
 const replayPixelBtn = document.getElementById("replayPixelBtn");
 const reunionPhotoInput = document.getElementById("reunionPhotoInput");
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function stopPixelTransition() {
   if (state.pixelAnimTimer) {
@@ -2489,21 +2788,75 @@ function renderUnlockedDec19Content(star) {
       </div>
     `;
   } else if (star.type === "polaroid") {
-    modalText.textContent = "Tokyo'da ilk buluştuğumuz gün çektiğimiz fotoğrafı buradan yükleyip çerçeveye yerleştirebilirsin.";
+    modalText.textContent = "Tokyo'da ilk buluştuğumuz gün çektiğimiz fotoğrafı yükleyip altına kendi anı notunu yazabilirsin.";
     const imgHtml = state.reunionPhotoDataUrl
       ? `<img src="${state.reunionPhotoDataUrl}" alt="Tokyo Kavuşma Fotoğrafı" />`
       : `<span style="padding:24px;">[ 19.12.2026 — İLK BULUŞMA FOTOĞRAFI ]</span>`;
 
+    const captionDisplay = state.reunionNote
+      ? escapeHtml(state.reunionNote)
+      : "Tokyo Kavuşma Anı ♥";
+
     customContentArea.innerHTML = `
       <div class="polaroid-card">
         <div class="polaroid-slot">${imgHtml}</div>
-        <div style="margin-top:10px; font-weight:700; font-size:13px;">Tokyo Kavuşma Anı ♥</div>
+        <div class="polaroid-caption-area" id="polaroidCaptionTrigger" title="Not yazmak için dokun">
+          <div class="polaroid-note-text">${captionDisplay}</div>
+          <div class="polaroid-sub-hint">19.12.2026 • Tokyo — ✏️ Not yazmak için dokun</div>
+        </div>
       </div>
+
+      <div class="polaroid-note-editor" id="polaroidNoteEditor">
+        <input
+          type="text"
+          id="polaroidNoteInput"
+          class="polaroid-note-input"
+          maxlength="140"
+          placeholder="Bu ana özel bir not bırak... (örn. İlk bakışımız ♥)"
+          value="${escapeHtml(state.reunionNote)}"
+        />
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button class="btn" id="cancelPolaroidNoteBtn">İptal</button>
+          <button class="btn" id="savePolaroidNoteBtn">Kaydet ♥</button>
+        </div>
+      </div>
+
       <div class="upload-row">
         <button class="btn" id="pickReunionPhotoBtn">${state.reunionPhotoDataUrl ? "Fotoğrafı Değiştir" : "Fotoğraf Yükle"}</button>
-        ${state.reunionPhotoDataUrl ? `<button class="btn" id="clearReunionPhotoBtn">Kaldır</button>` : ""}
+        <button class="btn" id="editPolaroidNoteBtn">${state.reunionNote ? "✏️ Notu Düzenle" : "✏️ Not Yaz"}</button>
+        ${state.reunionPhotoDataUrl ? `<button class="btn" id="clearReunionPhotoBtn">Fotoğrafı Kaldır</button>` : ""}
       </div>
     `;
+
+    const editorBox = document.getElementById("polaroidNoteEditor");
+    const noteInput = document.getElementById("polaroidNoteInput");
+
+    const openEditor = () => {
+      editorBox.classList.add("open");
+      noteInput.focus();
+      noteInput.setSelectionRange(noteInput.value.length, noteInput.value.length);
+    };
+
+    const saveNote = () => {
+      state.reunionNote = noteInput.value.trim();
+      if (state.reunionNote) {
+        localStorage.setItem(STORAGE_REUNION_NOTE_KEY, state.reunionNote);
+      } else {
+        localStorage.removeItem(STORAGE_REUNION_NOTE_KEY);
+      }
+      renderUnlockedDec19Content(star);
+    };
+
+    document.getElementById("polaroidCaptionTrigger").onclick = openEditor;
+    document.getElementById("editPolaroidNoteBtn").onclick = openEditor;
+    document.getElementById("cancelPolaroidNoteBtn").onclick = () => editorBox.classList.remove("open");
+    document.getElementById("savePolaroidNoteBtn").onclick = saveNote;
+    noteInput.onkeydown = (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        saveNote();
+      }
+    };
 
     document.getElementById("pickReunionPhotoBtn").onclick = () => reunionPhotoInput.click();
     const clearBtn = document.getElementById("clearReunionPhotoBtn");
@@ -2690,6 +3043,7 @@ document.getElementById("resetTestBtn").onclick = () => {
   localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
   localStorage.removeItem(STORAGE_COUPONS_KEY);
   localStorage.removeItem(STORAGE_REUNION_PHOTO_KEY);
+  localStorage.removeItem(STORAGE_REUNION_NOTE_KEY);
   location.reload();
 };
 
