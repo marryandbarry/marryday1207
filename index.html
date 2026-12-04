@@ -63,13 +63,14 @@
       gap: 6px;
       align-items: center;
       pointer-events: auto;
+      flex-wrap: wrap;
     }
 
     .badge, .btn {
       background: var(--panel-bg);
       border: 2px solid var(--gold);
       color: var(--text);
-      padding: 7px 11px;
+      padding: 7px 10px;
       font-size: 13px;
       font-family: 'Pixelify Sans', monospace;
       font-weight: 600;
@@ -89,6 +90,52 @@
     .btn:active {
       transform: translateY(2px);
       box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    .btn.cyan-btn {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .test-drawer {
+      position: fixed;
+      top: 52px;
+      right: 12px;
+      z-index: 25;
+      background: rgba(10, 14, 34, 0.97);
+      border: 2px solid var(--cyan);
+      padding: 12px;
+      width: 255px;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.75);
+    }
+
+    .test-drawer.open {
+      display: flex;
+    }
+
+    .test-drawer-title {
+      font-size: 13px;
+      color: var(--cyan);
+      border-bottom: 1px solid rgba(107, 232, 255, 0.25);
+      padding-bottom: 5px;
+      margin-bottom: 2px;
+    }
+
+    .test-drawer .btn {
+      width: 100%;
+      text-align: left;
+      font-size: 12px;
+      padding: 6px 9px;
+      border-color: rgba(107, 232, 255, 0.55);
+    }
+
+    .test-drawer .btn.active-date {
+      background: rgba(107, 232, 255, 0.22);
+      border-color: var(--cyan);
+      color: #fff;
     }
 
     .hint-bar {
@@ -401,6 +448,17 @@
       flex-wrap: wrap;
       margin-bottom: 12px;
     }
+
+    .teaser-box {
+      background: rgba(107, 232, 255, 0.09);
+      border: 2px dashed var(--cyan);
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 14px;
+      color: #e0f7ff;
+      font-size: 15px;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -411,11 +469,24 @@
     <div class="hud-group">
       <div class="badge" id="starCounter">★ 0 / 11</div>
       <div class="badge" style="border-color:#ff6b6b; color:#ffd6d6;">TOKYO 🗼</div>
+      <button class="btn cyan-btn" id="lanternBtn" style="display:none;" title="Release a Wish Lantern">🏮 LANTERN</button>
     </div>
     <div class="hud-group">
       <button class="btn" id="musicToggleBtn">♪ MUSIC</button>
+      <button class="btn cyan-btn" id="timeTestToggleBtn" title="Date Simulator for Testing">📅</button>
       <button class="btn" id="resetTestBtn" title="Reset progress">↺</button>
     </div>
+  </div>
+
+  <!-- DATE SIMULATOR DRAWER FOR TESTING -->
+  <div class="test-drawer" id="timeTestDrawer">
+    <div class="test-drawer-title">⏱️ Date Simulator (Test Mode)</div>
+    <div style="font-size:11px; color:#94a3b8;" id="simDateStatus">Active: Real Device Date</div>
+    <button class="btn active-date" data-sim="live">🌐 Live (Real Date)</button>
+    <button class="btn" data-sim="2026-12-19T14:00:00">✈️ Dec 19, 2026 (Reunion)</button>
+    <button class="btn" data-sim="2026-12-25T15:00:00">🎄 Dec 25, 2026 (Christmas)</button>
+    <button class="btn" data-sim="2026-12-29T13:00:00">🪚 Dec 29, 2026 (Comiket)</button>
+    <button class="btn" data-sim="2026-12-31T23:59:50">🎆 Dec 31, 23:59:50 (NYE)</button>
   </div>
 
   <div class="constellation-banner" id="constellationBanner">
@@ -449,7 +520,7 @@
     </div>
   </div>
 
-  <input type="file" id="reunionPhotoInput" accept="image/*" style="display:none;" />
+  <input type="file" id="eventPhotoInput" accept="image/*" style="display:none;" />
   <audio id="bgMusic" loop preload="none" src="music.mp3"></audio>
 
 <script>
@@ -510,9 +581,12 @@ const CONFIG = {
   ],
 
   dec19Stars: [
-    { id: "dec1", x: 0.85, y: 0.14, title: "Dec 19 — Haneda Touchdown & Reunion", type: "gift" },
-    { id: "dec2", x: 0.74, y: 0.22, title: "Dec 19 — First Photo Frame", type: "polaroid" },
-    { id: "dec3", x: 0.87, y: 0.28, title: "Dec 19 — Tokyo Adventure Coupons", type: "coupons" }
+    { id: "dec1", label: "19.12", x: 0.84, y: 0.11, title: "Star #1 — Haneda Touchdown & Reunion", type: "gift" },
+    { id: "dec2", label: "19.12", x: 0.72, y: 0.17, title: "Star #2 — First Reunion Frame", type: "polaroid", slotKey: "dec2", defaultCaption: "Tokyo Reunion Memory ♥", dateStamp: "19.12.2026 • Tokyo", placeholder: "[ 19.12.2026 — FIRST REUNION PHOTO ]" },
+    { id: "dec3", label: "19.12", x: 0.87, y: 0.21, title: "Star #3 — Tokyo Adventure Coupons", type: "coupons" },
+    { id: "dec4", label: "25.12", x: 0.75, y: 0.27, title: "Star #4 — Christmas Day in Tokyo 🎄", type: "christmas", slotKey: "dec4", defaultCaption: "Merry Christmas & Eggnog Cheers! 🎄🥛", dateStamp: "25.12.2026 • Tokyo", placeholder: "[ 25.12.2026 — CHRISTMAS PHOTO ]" },
+    { id: "dec5", label: "29.12", x: 0.88, y: 0.31, title: "Star #5 — Comiket Day! 🪚🩸", type: "comiket", slotKey: "dec5", defaultCaption: "Denji & Power Conquer Comiket! 🪚🩸", dateStamp: "29.12.2026 • Tokyo Big Sight", placeholder: "[ 29.12.2026 — DENJI & POWER PHOTO ]" },
+    { id: "dec6", label: "01.01", x: 0.77, y: 0.37, title: "Star #6 — Happy New Year in Tokyo! 🎆", type: "newyear", slotKey: "dec6", defaultCaption: "Happy New Year Together in Tokyo! 🎆♥", dateStamp: "01.01.2027 • Tokyo", placeholder: "[ 01.01.2027 — NEW YEAR PHOTO ]" }
   ],
 
   coupons: [
@@ -577,22 +651,22 @@ const CONFIG = {
     marryWithBarry: [
       "You're finally here, Barry! ♥",
       "Exploring Tokyo together is the best ✨",
-      "Let's watch the next star together 🌟",
+      "Let's release a wish lantern over the river! 🏮",
       "I'm going to use my coupons wisely 🎟️😉",
-      "You're treating me to ramen, right? 🍜♥"
+      "Don't forget Eggnog on Christmas Day! 🥛🎄"
     ],
     barry: [
       "Happy birthday, gorgeous! ♥",
       "I ran straight to you as soon as I landed at Haneda ✈️",
-      "Wherever you want to go, that's our route! 🗺️",
-      "I'll win you the golden pin from the Gachapon 👒",
+      "Tap the Straw Hat's red ribbon for fireworks! 🎆",
+      "Ready to be Denji & Power at Comiket? 🪚🩸",
       "Being in Tokyo with you was my biggest dream ✨"
     ]
   }
 };
 
 /* ============================================================================
-   SHOE-SAFE & EYE-SAFE SPRITE BACKGROUND & HALO CLEANER
+   HAIR-CLEAN & SHOE-SAFE SPRITE BACKGROUND CLEANER
    ============================================================================ */
 let transparentSpriteCanvas = null;
 const spriteBounds = {};
@@ -609,6 +683,28 @@ function buildTransparentSpriteCanvas(img) {
   const imgData = octx.getImageData(0, 0, w, h);
   const data = imgData.data;
 
+  /* Precompute per-cell vertical ranges so shoe/eye pinch protection ONLY applies in shoe/eye zones,
+     allowing outer flood-fill to freely clean between hair strands! */
+  const protectPinchMask = new Uint8Array(w * h);
+  for (const r of Object.values(CONFIG.spriteRects)) {
+    const sx = Math.max(0, Math.round(r.rx * w));
+    const sy = Math.max(0, Math.round(r.ry * h));
+    const ex = Math.min(w - 1, Math.round((r.rx + r.rw) * w));
+    const ey = Math.min(h - 1, Math.round((r.ry + r.rh) * h));
+    const cellH = Math.max(1, ey - sy);
+    const shoeZoneY = sy + cellH * 0.56;
+    const eyeZoneTop = sy + cellH * 0.14;
+    const eyeZoneBot = sy + cellH * 0.44;
+
+    for (let py = sy; py <= ey; py++) {
+      const inProtectedBand = (py >= shoeZoneY) || (py >= eyeZoneTop && py <= eyeZoneBot);
+      if (!inProtectedBand) continue;
+      for (let px = sx; px <= ex; px++) {
+        protectPinchMask[py * w + px] = 1;
+      }
+    }
+  }
+
   const isBgPixel = (idx) => {
     if (data[idx + 3] === 0) return true;
     const r = data[idx];
@@ -616,7 +712,7 @@ function buildTransparentSpriteCanvas(img) {
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return min >= 230 && (max - min) <= 18;
+    return min >= 224 && (max - min) <= 22;
   };
 
   const isDarkOutline = (x, y) => {
@@ -627,8 +723,8 @@ function buildTransparentSpriteCanvas(img) {
     return lum < 175;
   };
 
-  /* Prevents outer flood-fill from squeezing through 1px diagonal pixel-art outline corners into white boots/eyes */
   const isOutlinePinch = (x, y) => {
+    if (!protectPinchMask[y * w + x]) return false;
     const hPinch = isDarkOutline(x - 1, y) && isDarkOutline(x + 1, y);
     const vPinch = isDarkOutline(x, y - 1) && isDarkOutline(x, y + 1);
     const d1Pinch = isDarkOutline(x - 1, y - 1) && isDarkOutline(x + 1, y + 1);
@@ -636,7 +732,7 @@ function buildTransparentSpriteCanvas(img) {
     return hPinch || vPinch || d1Pinch || d2Pinch;
   };
 
-  /* STAGE 1: Outer flood-fill from canvas borders and each sprite cell border */
+  /* STAGE 1: Outer flood-fill */
   const visited = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0;
@@ -688,8 +784,8 @@ function buildTransparentSpriteCanvas(img) {
     pushIfBg(x, y - 1, false);
   }
 
-  /* STAGE 2: Clean enclosed background cavities (between bench slats, bench legs, arms)
-     while strictly keeping white shoes/boots and eye whites completely solid */
+  /* STAGE 2: Clean enclosed background pockets (hair gaps, arms, bench slats)
+     while strictly keeping white shoes/boots and eye whites solid */
   const isCavityWhite = (idx) => {
     if (data[idx + 3] === 0) return false;
     const r = data[idx];
@@ -697,7 +793,7 @@ function buildTransparentSpriteCanvas(img) {
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return min >= 224 && (max - min) <= 22;
+    return min >= 218 && (max - min) <= 25;
   };
 
   const cavityVisited = new Uint8Array(w * h);
@@ -715,7 +811,7 @@ function buildTransparentSpriteCanvas(img) {
         const idx = (py * w + px) * 4;
         if (data[idx + 3] === 0) continue;
         const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-        if (lum < 215) {
+        if (lum < 210) {
           if (py < objMinY) objMinY = py;
           if (py > objMaxY) objMaxY = py;
         }
@@ -771,11 +867,9 @@ function buildTransparentSpriteCanvas(img) {
               const nr = data[nIdx];
               const ng = data[nIdx + 1];
               const nb = data[nIdx + 2];
-              /* Warm skin tone */
               if (nr > 155 && ng > 105 && (nr - nb) >= 28) {
                 touchesSkin = true;
               }
-              /* Warm bench wood tone */
               if (nr >= 95 && nr <= 195 && ng >= 50 && ng <= 135 && nb <= 85 && (nr - nb) >= 35) {
                 touchesWood = true;
               }
@@ -784,7 +878,8 @@ function buildTransparentSpriteCanvas(img) {
         }
 
         const clusterW = maxX - minX + 1;
-        const isEyeWhite = !touchesTransparent && (maxY <= headLimitY);
+        /* Eye whites always touch warm facial skin; hair gaps only touch dark hair & transparent background */
+        const isEyeWhite = !touchesTransparent && touchesSkin && (maxY <= headLimitY);
         const isShoeInterior = !touchesTransparent && !touchesSkin && !touchesWood
           && (minY >= shoeTopY) && (clusterW <= (ex - sx) * 0.34);
 
@@ -797,7 +892,8 @@ function buildTransparentSpriteCanvas(img) {
     }
   }
 
-  /* STAGE 3: Single-pass outer halo cleanup (never touches enclosed shoes or eyes) */
+  /* STAGE 3: Two-pass outer anti-aliased white halo cleanup around hair, hat, and clothes
+     (only erases pixels touching transparency, so enclosed shoes & eyes are 100% untouched) */
   const hasTransparentNeighbor = (x, y) => {
     if (x > 0 && data[(y * w + (x - 1)) * 4 + 3] === 0) return true;
     if (x < w - 1 && data[(y * w + (x + 1)) * 4 + 3] === 0) return true;
@@ -806,27 +902,30 @@ function buildTransparentSpriteCanvas(img) {
     return false;
   };
 
-  const toErase = [];
-  for (let y = 1; y < h - 1; y++) {
-    const row = y * w;
-    for (let x = 1; x < w - 1; x++) {
-      const idx = (row + x) * 4;
-      if (data[idx + 3] === 0) continue;
-      if (!hasTransparentNeighbor(x, y)) continue;
+  for (let pass = 0; pass < 2; pass++) {
+    const lumThresh = pass === 0 ? 186 : 206;
+    const toErase = [];
+    for (let y = 1; y < h - 1; y++) {
+      const row = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const idx = (row + x) * 4;
+        if (data[idx + 3] === 0) continue;
+        if (!hasTransparentNeighbor(x, y)) continue;
 
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const warmDiff = r - b;
+        const r = data[idx];
+        const g = data[idx + 1];
+        const b = data[idx + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const warmDiff = r - b;
 
-      if (lum >= 204 && warmDiff <= 18) {
-        toErase.push(idx);
+        if (lum >= lumThresh && warmDiff <= 22) {
+          toErase.push(idx);
+        }
       }
     }
-  }
-  for (const idx of toErase) {
-    data[idx + 3] = 0;
+    for (const idx of toErase) {
+      data[idx + 3] = 0;
+    }
   }
 
   /* Edge color decontamination on outermost 1px rim */
@@ -841,10 +940,10 @@ function buildTransparentSpriteCanvas(img) {
       const g = data[idx + 1];
       const b = data[idx + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum > 118 && (r - b) <= 28) {
-        data[idx]     = Math.max(0, Math.round((r - 255 * 0.26) / 0.74));
-        data[idx + 1] = Math.max(0, Math.round((g - 255 * 0.26) / 0.74));
-        data[idx + 2] = Math.max(0, Math.round((b - 255 * 0.26) / 0.74));
+      if (lum > 105 && (r - b) <= 30) {
+        data[idx]     = Math.max(0, Math.round((r - 255 * 0.30) / 0.70));
+        data[idx + 1] = Math.max(0, Math.round((g - 255 * 0.30) / 0.70));
+        data[idx + 2] = Math.max(0, Math.round((b - 255 * 0.30) / 0.70));
       }
     }
   }
@@ -1162,20 +1261,28 @@ function playInteractionSFX(zoneId) {
       playTone(ctx, 783.99, now + 0.07, 0.12, "triangle", 0.07);
     } else if (zoneId === "airplane") {
       playTone(ctx, 320, now, 0.9, "sine", 0.04, 140);
+    } else if (zoneId === "lantern") {
+      playTone(ctx, 440, now, 0.25, "sine", 0.06, 587.33);
+      playTone(ctx, 659.25, now + 0.12, 0.35, "sine", 0.05);
+    } else if (zoneId === "firework") {
+      playTone(ctx, 220, now, 0.22, "triangle", 0.08, 660);
+      playTone(ctx, 140, now + 0.22, 0.35, "sawtooth", 0.09, 42);
+      playTone(ctx, 1174.66, now + 0.24, 0.28, "sine", 0.06);
+    } else if (zoneId === "tick") {
+      playTone(ctx, 987.77, now, 0.08, "square", 0.05);
     }
   } catch (_) {}
 }
 
 /* ============================================================================
-   STATE MANAGEMENT & PROGRESS STORAGE
+   STATE MANAGEMENT, DATE SIMULATOR & STORAGE
    ============================================================================ */
 const STORAGE_STARS_KEY = "mel_bday_stars_v12";
 const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v10";
 const STORAGE_DEC19_COUNT_KEY = "mel_dec19_count_v10";
 const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v10";
 const STORAGE_COUPONS_KEY = "mel_used_coupons_v10";
-const STORAGE_REUNION_PHOTO_KEY = "mel_dec19_reunion_photo_v1";
-const STORAGE_REUNION_NOTE_KEY = "mel_dec19_reunion_note_v1";
+const STORAGE_EVENT_MEDIA_KEY = "mel_event_media_v1";
 
 function computeContiguousUnlockedCount(discoveredSet) {
   let contiguous = 0;
@@ -1192,6 +1299,15 @@ const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
 const savedDec19Count = parseInt(localStorage.getItem(STORAGE_DEC19_COUNT_KEY) || "1", 10);
 const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_KEY) || "[]");
 
+/* Migrate any old reunion photo/note into slot dec2 */
+const savedEventMedia = JSON.parse(localStorage.getItem(STORAGE_EVENT_MEDIA_KEY) || "{}");
+const legacyPhoto = localStorage.getItem("mel_dec19_reunion_photo_v1");
+const legacyNote = localStorage.getItem("mel_dec19_reunion_note_v1");
+if ((legacyPhoto || legacyNote) && !savedEventMedia.dec2) {
+  savedEventMedia.dec2 = { photo: legacyPhoto || "", note: legacyNote || "" };
+  try { localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(savedEventMedia)); } catch (_) {}
+}
+
 const COUPLE_BENCH_MODES = ["gaze", "kiss", "smile"];
 
 const state = {
@@ -1201,8 +1317,21 @@ const state = {
   dec19UnlockedCount: savedDec19Unlocked ? Math.max(2, savedDec19Count) : 1,
   dec19Visited: new Set(savedDec19Visited),
   usedCoupons: new Set(JSON.parse(localStorage.getItem(STORAGE_COUPONS_KEY) || "[]")),
-  reunionPhotoDataUrl: localStorage.getItem(STORAGE_REUNION_PHOTO_KEY) || "",
-  reunionNote: localStorage.getItem(STORAGE_REUNION_NOTE_KEY) || "",
+  eventMedia: savedEventMedia,
+  activeUploadSlot: "dec2",
+
+  /* Date Simulator State */
+  simBaseTimestamp: null,
+  simStartRealTime: 0,
+
+  /* Post-Unlock Special Effects */
+  wishLanterns: [],
+  fireworks: [],
+  fireworkShowTimer: 0,
+  fireworkSpawnCooldown: 0,
+  redRibbonHitbox: null,
+  nyeCountdown: null,
+
   coupleBenchMode: "gaze",
   coupleBenchModeIndex: 0,
   starRevealTimer: null,
@@ -1240,6 +1369,28 @@ const state = {
   synthTimer: null,
   lastFrameTime: performance.now()
 };
+
+function getCurrentDate() {
+  if (state.simBaseTimestamp !== null) {
+    return new Date(state.simBaseTimestamp + (Date.now() - state.simStartRealTime));
+  }
+  return new Date();
+}
+
+function isEventDateUnlocked(type) {
+  const now = getCurrentDate();
+  if (type === "christmas") {
+    return now >= new Date(2026, 11, 25, 0, 0, 0);
+  }
+  if (type === "comiket") {
+    return now >= new Date(2026, 11, 29, 0, 0, 0);
+  }
+  if (type === "newyear") {
+    /* Opens 5 minutes before midnight on Dec 31, 2026 so you can watch the live countdown */
+    return now >= new Date(2026, 11, 31, 23, 55, 0);
+  }
+  return true;
+}
 
 function clearPendingStarReveal() {
   if (state.starRevealTimer) {
@@ -1303,6 +1454,218 @@ function getMainStarScreenPos(star) {
   const halfW = Math.min(canvas.width * 0.36, 220);
   const halfH = Math.max(halfW * 0.72, canvas.height * 0.13);
   return { x: centerX + star.hx * halfW, y: centerY + star.hy * halfH };
+}
+
+/* ============================================================================
+   WISH LANTERNS (POST-UNLOCK SUMIDA RIVER LANTERNS)
+   ============================================================================ */
+function releaseWishLantern(customX = null) {
+  const startX = customX !== null
+    ? customX
+    : ((state.marry.x + (state.barry.active ? state.barry.x : state.marry.x)) / 2) * canvas.width + (Math.random() - 0.5) * 40;
+  const startY = Math.round(canvas.height * 0.80);
+
+  playInteractionSFX("lantern");
+  state.wishLanterns.push({
+    x: Math.max(24, Math.min(canvas.width - 24, startX)),
+    y: startY,
+    vy: 22 + Math.random() * 10,
+    swayPhase: Math.random() * Math.PI * 2,
+    swaySpeed: 1.4 + Math.random() * 0.6,
+    swayAmp: 12 + Math.random() * 8,
+    age: 0,
+    maxAge: 14
+  });
+}
+
+function updateAndDrawWishLanterns(dt, time) {
+  for (let i = state.wishLanterns.length - 1; i >= 0; i--) {
+    const l = state.wishLanterns[i];
+    l.age += dt;
+    if (l.age >= l.maxAge || l.y < -30) {
+      state.wishLanterns.splice(i, 1);
+      continue;
+    }
+
+    l.y -= l.vy * dt;
+    const progress = l.age / l.maxAge;
+    const scale = Math.max(0.45, 1 - progress * 0.48);
+    const alpha = progress < 0.12
+      ? progress / 0.12
+      : (progress > 0.8 ? Math.max(0, 1 - (progress - 0.8) / 0.2) : 1);
+    const drawX = l.x + Math.sin(l.swayPhase + l.age * l.swaySpeed) * l.swayAmp;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(drawX), Math.round(l.y));
+    ctx.scale(scale, scale);
+
+    /* Warm lantern aura */
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    glow.addColorStop(0, "rgba(255, 200, 87, 0.55)");
+    glow.addColorStop(1, "rgba(255, 120, 40, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* Pixel paper lantern body */
+    ctx.fillStyle = "#ea580c";
+    ctx.fillRect(-6, -8, 12, 16);
+    ctx.fillStyle = "#fb923c";
+    ctx.fillRect(-5, -7, 10, 14);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-3, -4, 6, 9);
+    /* Top & bottom rims */
+    ctx.fillStyle = "#7c2d12";
+    ctx.fillRect(-5, -9, 10, 2);
+    ctx.fillRect(-4, 8, 8, 2);
+    /* Flickering flame core */
+    if (Math.floor(time / 120) % 2 === 0) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-1, 1, 2, 3);
+    }
+
+    ctx.restore();
+  }
+}
+
+/* ============================================================================
+   FIREWORKS & NEW YEAR SKY COUNTDOWN ENGINE
+   ============================================================================ */
+function launchFirework(x, y) {
+  const palettes = [
+    ["#ffd460", "#ff5d8f", "#ffffff"],
+    ["#6be8ff", "#38bdf8", "#f0f9ff"],
+    ["#f472b6", "#c084fc", "#fde047"],
+    ["#4ade80", "#facc15", "#ffffff"],
+    ["#fb7185", "#fdba74", "#fef08a"]
+  ];
+  const palette = palettes[Math.floor(Math.random() * palettes.length)];
+  const count = 34;
+
+  playInteractionSFX("firework");
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+    const speed = 38 + Math.random() * 68;
+    state.fireworks.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      color: palette[i % palette.length],
+      alpha: 1,
+      size: Math.random() < 0.45 ? 4 : 3
+    });
+  }
+}
+
+function triggerFireworkShow(durationSec = 6.5) {
+  state.fireworkShowTimer = Math.max(state.fireworkShowTimer, durationSec);
+  state.fireworkSpawnCooldown = 0;
+}
+
+function updateAndDrawFireworks(dt) {
+  if (state.fireworkShowTimer > 0) {
+    state.fireworkShowTimer -= dt;
+    state.fireworkSpawnCooldown -= dt;
+    if (state.fireworkSpawnCooldown <= 0) {
+      const fx = canvas.width * (0.18 + Math.random() * 0.64);
+      const fy = canvas.height * (0.12 + Math.random() * 0.28);
+      launchFirework(fx, fy);
+      state.fireworkSpawnCooldown = 0.55 + Math.random() * 0.35;
+    }
+  }
+
+  for (let i = state.fireworks.length - 1; i >= 0; i--) {
+    const p = state.fireworks[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.97;
+    p.vy = p.vy * 0.97 + 34 * dt;
+    p.alpha -= dt * 0.85;
+
+    if (p.alpha <= 0) {
+      state.fireworks.splice(i, 1);
+      continue;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    ctx.restore();
+  }
+}
+
+function startNewYearSkyCountdown(starObj) {
+  const now = getCurrentDate();
+  const targetMidnight = new Date(2027, 0, 1, 0, 0, 0);
+  const diffSec = Math.ceil((targetMidnight - now) / 1000);
+
+  /* If countdown is within 60 seconds before 2027-01-01 00:00:00, run live sky countdown!
+     Otherwise (e.g., already Jan 1), launch celebration fireworks immediately and open the card. */
+  const startFrom = (diffSec > 0 && diffSec <= 60) ? Math.min(10, diffSec) : 10;
+
+  state.nyeCountdown = {
+    remaining: startFrom,
+    lastInt: startFrom,
+    celebrating: false,
+    celebrateTimer: 0,
+    starObj
+  };
+  playInteractionSFX("tick");
+}
+
+function updateAndDrawNyeCountdown(dt) {
+  const cd = state.nyeCountdown;
+  if (!cd) return;
+
+  const cx = Math.round(canvas.width * 0.44);
+  const cy = Math.round(canvas.height * 0.22);
+
+  if (!cd.celebrating) {
+    cd.remaining -= dt;
+    const currentInt = Math.max(0, Math.ceil(cd.remaining));
+    if (currentInt !== cd.lastInt && currentInt > 0) {
+      cd.lastInt = currentInt;
+      playInteractionSFX("tick");
+    }
+
+    if (cd.remaining <= 0) {
+      cd.celebrating = true;
+      cd.celebrateTimer = 3.2;
+      triggerFireworkShow(7.5);
+      showSpeechBubble(cx, cy + 44, "HAPPY NEW YEAR 2027! 🎆♥", "#ffd460", 4.2);
+    } else {
+      ctx.save();
+      ctx.font = "bold 54px 'Pixelify Sans', monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(6, 8, 24, 0.75)";
+      ctx.fillText(String(currentInt), cx + 3, cy + 3);
+      ctx.fillStyle = "#ffd460";
+      ctx.fillText(String(currentInt), cx, cy);
+
+      ctx.font = "bold 14px 'Pixelify Sans', monospace";
+      ctx.fillStyle = "#6be8ff";
+      ctx.fillText("TOKYO NEW YEAR COUNTDOWN ✨", cx, cy + 24);
+      ctx.restore();
+    }
+  } else {
+    cd.celebrateTimer -= dt;
+    ctx.save();
+    ctx.font = "bold 28px 'Pixelify Sans', monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd460";
+    ctx.fillText("✨ HAPPY NEW YEAR! ✨", cx, cy);
+    ctx.restore();
+
+    if (cd.celebrateTimer <= 0) {
+      const targetStar = cd.starObj;
+      state.nyeCountdown = null;
+      openStarModal(targetStar, true);
+    }
+  }
 }
 
 /* ============================================================================
@@ -1807,6 +2170,7 @@ function updateAndDrawAirplane(dt, time) {
     state.barry.x = 1.06;
     state.barry.walking = true;
     state.barry.facing = -1;
+    updateHUD();
   }
 }
 
@@ -1885,6 +2249,8 @@ function drawConstellationLines() {
   ];
 
   ctx.save();
+  state.redRibbonHitbox = null;
+
   if (state.discoveredStars.size === CONFIG.mainStars.length) {
     const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
     const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
@@ -1927,9 +2293,16 @@ function drawConstellationLines() {
     ctx.moveTo(pLeft.x, pLeft.y);
     ctx.lineTo(pRight.x, pRight.y);
     ctx.strokeStyle = "#e63946";
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 7;
     ctx.setLineDash([]);
     ctx.stroke();
+
+    state.redRibbonHitbox = {
+      x1: pLeft.x,
+      y1: pLeft.y,
+      x2: pRight.x,
+      y2: pRight.y
+    };
   }
 
   for (let i = 0; i < state.dec19UnlockedCount - 1; i++) {
@@ -1945,7 +2318,7 @@ function drawConstellationLines() {
   ctx.restore();
 }
 
-function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, time) {
+function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, customTag, isDateReady, time) {
   const pulse = Math.floor(Math.sin(time * 0.005 + x) * 1.5);
   ctx.save();
 
@@ -1968,11 +2341,20 @@ function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, time) {
   ctx.font = "11px 'Pixelify Sans'";
   ctx.textAlign = "center";
   ctx.fillStyle = isLocked19 ? "#6be8ff" : (isDiscovered ? "#ffd460" : "#ffffff");
-  const label = isLocked19
-    ? (state.dec19Unlocked ? "19.12 ★" : "19.12 🔒")
-    : (isDiscovered ? "★" : "✨");
-  ctx.fillText(label, Math.round(x), Math.round(y + 19));
 
+  let label = isDiscovered ? "★" : "✨";
+  if (isLocked19) {
+    const tag = customTag || "19.12";
+    if (!state.dec19Unlocked) {
+      label = `${tag} 🔒`;
+    } else if (!isDateReady) {
+      label = `${tag} ⏳`;
+    } else {
+      label = isDiscovered ? `${tag} ★` : `${tag} ✨`;
+    }
+  }
+
+  ctx.fillText(label, Math.round(x), Math.round(y + 19));
   ctx.restore();
 }
 
@@ -2023,6 +2405,8 @@ function updateAndRender(time) {
 
   updateAndDrawShootingStar(dt, time);
   drawConstellationLines();
+  updateAndDrawFireworks(dt);
+  updateAndDrawNyeCountdown(dt);
 
   const nextMainStarId = state.unlockedCount;
   for (let i = 0; i < state.unlockedCount; i++) {
@@ -2030,7 +2414,7 @@ function updateAndRender(time) {
     const pos = getMainStarScreenPos(star);
     const isDiscovered = state.discoveredStars.has(star.id);
     const isNextTarget = !isDiscovered && (star.id === nextMainStarId);
-    drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, time);
+    drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, null, true, time);
   }
 
   for (let i = 0; i < state.dec19UnlockedCount; i++) {
@@ -2038,12 +2422,14 @@ function updateAndRender(time) {
     const sx = star.x * canvas.width;
     const sy = star.y * canvas.height;
     const isVisited = state.dec19Visited.has(star.id);
-    const isNext19 = !isVisited && (i === state.dec19UnlockedCount - 1);
-    drawPixelStar(sx, sy, isVisited, isNext19, true, time);
+    const dateReady = isEventDateUnlocked(star.type);
+    const isNext19 = !isVisited && dateReady && (i === state.dec19UnlockedCount - 1);
+    drawPixelStar(sx, sy, isVisited, isNext19, true, star.label, dateReady, time);
   }
 
   const { promenadeY } = drawTokyoLandscape(time, dt);
   const groundLineY = promenadeY + 5;
+  updateAndDrawWishLanterns(dt, time);
   updateAndDrawAirplane(dt, time);
 
   const walkSpeed = 0.17;
@@ -2084,8 +2470,8 @@ function updateAndRender(time) {
         clearPendingStarReveal();
         state.starRevealTimer = setTimeout(() => {
           state.starRevealTimer = null;
-          openStarModal(starToWatch);
-        }, 1450);
+          handleStarArrival(starToWatch);
+        }, 1250);
       }
     }
   }
@@ -2300,6 +2686,19 @@ function queueBuildingInteraction(zone) {
   }
 }
 
+function handleStarArrival(starObj) {
+  if (
+    starObj.category === "dec19" &&
+    starObj.type === "newyear" &&
+    state.dec19Unlocked &&
+    isEventDateUnlocked("newyear")
+  ) {
+    startNewYearSkyCountdown(starObj);
+  } else {
+    openStarModal(starObj);
+  }
+}
+
 function startStarInteraction(starObj, targetX, promenadeY) {
   clearPendingStarReveal();
   state.marry.pendingZone = null;
@@ -2319,12 +2718,22 @@ function startStarInteraction(starObj, targetX, promenadeY) {
     spawnStardust(targetPos.x, targetPos.y, state.marry.x * canvas.width, promenadeY - 36);
     state.starRevealTimer = setTimeout(() => {
       state.starRevealTimer = null;
-      openStarModal(starObj);
-    }, 900);
+      handleStarArrival(starObj);
+    }, 850);
   } else {
     setMarryWalkDestination(targetX);
     state.marry.pendingStar = starObj;
   }
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
 canvas.addEventListener("click", (e) => {
@@ -2336,7 +2745,7 @@ canvas.addEventListener("click", (e) => {
   const hitRadius = 26;
   const promenadeY = Math.round(canvas.height * 0.85);
 
-  /* 1. Constellation & Dec 19 stars */
+  /* 1. Constellation & Tokyo Event Stars */
   let closestTarget = null;
   let minDist = hitRadius;
 
@@ -2372,7 +2781,21 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
-  /* 2. Shooting star catch */
+  /* 2. Straw Hat Red Ribbon Fireworks (Post-Unlock & 11 Stars Completed) */
+  if (state.redRibbonHitbox) {
+    const rb = state.redRibbonHitbox;
+    if (distToSegment(clickX, clickY, rb.x1, rb.y1, rb.x2, rb.y2) <= 18) {
+      if (state.dec19Unlocked) {
+        triggerFireworkShow(5.5);
+        showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Straw Hat Fireworks! 👒🎆", "#ffd460", 3.0);
+      } else {
+        showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Unlock Dec 19 first to ignite the ribbon! 🔒", "#ffd460", 2.8);
+      }
+      return;
+    }
+  }
+
+  /* 3. Shooting Star Catch */
   if (state.shootingStar) {
     const ss = state.shootingStar;
     let caught = Math.hypot(clickX - ss.x, clickY - ss.y) <= 38;
@@ -2390,7 +2813,7 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 3. Tap on Marry or Barry */
+  /* 4. Tap on Marry or Barry */
   for (const hb of state.characterHitboxes) {
     if (
       clickX >= hb.x - 6 &&
@@ -2403,7 +2826,7 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 4. Tokyo shops & Tokyo Tower */
+  /* 5. Tokyo Shops & Tokyo Tower */
   for (const zone of state.interactiveZones) {
     if (clickX >= zone.x && clickX <= zone.x + zone.w && clickY >= zone.y && clickY <= zone.y + zone.h) {
       queueBuildingInteraction(zone);
@@ -2411,7 +2834,13 @@ canvas.addEventListener("click", (e) => {
     }
   }
 
-  /* 5. Walk along the promenade */
+  /* 6. Tap Sumida River Railing to Release Wish Lantern (Post-Unlock) */
+  if (state.dec19Unlocked && clickY >= promenadeY - 34 && clickY <= promenadeY - 4) {
+    releaseWishLantern(clickX);
+    return;
+  }
+
+  /* 7. Walk along the promenade */
   if (clickY > canvas.height * 0.62) {
     clearPendingStarReveal();
     setMarryWalkDestination(Math.max(0.12, Math.min(0.88, clickX / canvas.width)));
@@ -2421,7 +2850,7 @@ canvas.addEventListener("click", (e) => {
 });
 
 /* ============================================================================
-   MODAL, PIXEL-TO-HD REVEAL, STREAMING VIDEO & POLAROID NOTES
+   MODAL, PIXEL-TO-HD REVEAL & POLAROID EVENT CARDS
    ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
@@ -2436,7 +2865,7 @@ const pixelOverlayCanvas = document.getElementById("pixelOverlayCanvas");
 const revealCanvasEl = document.getElementById("revealCanvas");
 const customContentArea = document.getElementById("customContentArea");
 const replayPixelBtn = document.getElementById("replayPixelBtn");
-const reunionPhotoInput = document.getElementById("reunionPhotoInput");
+const eventPhotoInput = document.getElementById("eventPhotoInput");
 
 function escapeHtml(str) {
   return String(str)
@@ -2635,24 +3064,26 @@ function compressImageFileToDataUrl(file, maxSide = 1280, quality = 0.86) {
   });
 }
 
-reunionPhotoInput.addEventListener("change", async (e) => {
+eventPhotoInput.addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
 
+  const slot = state.activeUploadSlot || "dec2";
   const optimizedUrl = await compressImageFileToDataUrl(file, 1280, 0.86);
   if (optimizedUrl) {
-    state.reunionPhotoDataUrl = optimizedUrl;
+    if (!state.eventMedia[slot]) state.eventMedia[slot] = { photo: "", note: "" };
+    state.eventMedia[slot].photo = optimizedUrl;
     try {
-      localStorage.setItem(STORAGE_REUNION_PHOTO_KEY, state.reunionPhotoDataUrl);
+      localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
     } catch (_) {}
-    if (state.activeStarObj && state.activeStarObj.type === "polaroid") {
+    if (state.activeStarObj && state.activeStarObj.slotKey === slot) {
       renderUnlockedDec19Content(state.activeStarObj);
     }
   }
   e.target.value = "";
 });
 
-function openStarModal(star) {
+function openStarModal(star, skipNyeCheck = false) {
   state.activeStarObj = star;
   customContentArea.innerHTML = "";
   modalTitle.textContent = star.title;
@@ -2676,7 +3107,7 @@ function openStarModal(star) {
     photoFrame.style.display = "none";
 
     if (!state.dec19Unlocked) {
-      modalText.textContent = "This star will unlock when we reunite in Tokyo on December 19, 2026! You can enter the secret code to preview it.";
+      modalText.textContent = "This star unlocks when we reunite in Tokyo on December 19, 2026! Enter the secret code when we're together.";
       customContentArea.innerHTML = `
         <div class="unlock-box">
           <input type="password" id="secretCodeInput" class="unlock-input" placeholder="Secret code..." maxlength="8" />
@@ -2693,6 +3124,7 @@ function openStarModal(star) {
           localStorage.setItem(STORAGE_DEC19_COUNT_KEY, "2");
           localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
 
+          updateHUD();
           closeStarModal();
           triggerAirplaneLanding();
         } else {
@@ -2700,26 +3132,151 @@ function openStarModal(star) {
         }
       };
     } else {
-      state.dec19Visited.add(star.id);
-      localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
+      /* Check date locks for Christmas (Dec 25), Comiket (Dec 29), and New Year (Dec 31 23:55+) */
+      if (!isEventDateUnlocked(star.type)) {
+        renderDateLockedTeaser(star);
+      } else {
+        state.dec19Visited.add(star.id);
+        localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
 
-      const starIdx = CONFIG.dec19Stars.findIndex(s => s.id === star.id);
-      if (starIdx + 1 === state.dec19UnlockedCount && state.dec19UnlockedCount < CONFIG.dec19Stars.length) {
-        state.dec19UnlockedCount++;
-        localStorage.setItem(STORAGE_DEC19_COUNT_KEY, String(state.dec19UnlockedCount));
+        const starIdx = CONFIG.dec19Stars.findIndex(s => s.id === star.id);
+        if (starIdx + 1 === state.dec19UnlockedCount && state.dec19UnlockedCount < CONFIG.dec19Stars.length) {
+          state.dec19UnlockedCount++;
+          localStorage.setItem(STORAGE_DEC19_COUNT_KEY, String(state.dec19UnlockedCount));
+        }
+
+        renderUnlockedDec19Content(star);
       }
-
-      renderUnlockedDec19Content(star);
     }
   }
 
   starModal.classList.add("open");
 }
 
+function renderDateLockedTeaser(star) {
+  if (star.type === "christmas") {
+    modalText.textContent = "Unlocks on December 25, 2026!";
+    customContentArea.innerHTML = `
+      <div class="teaser-box">
+        🎄 <strong>Christmas Day Reminder:</strong><br/>
+        Don't forget to grab <strong>Eggnog</strong> together on December 25! 🥛✨
+      </div>
+    `;
+  } else if (star.type === "comiket") {
+    modalText.textContent = "Unlocks on December 29, 2026!";
+    customContentArea.innerHTML = `
+      <div class="teaser-box">
+        🪚🩸 <strong>Comiket Check-In:</strong><br/>
+        Ready to be <strong>Denji &amp; Power</strong> again? 🔥
+      </div>
+    `;
+  } else if (star.type === "newyear") {
+    modalText.textContent = "Unlocks on New Year's Eve (Dec 31, 23:55)!";
+    customContentArea.innerHTML = `
+      <div class="teaser-box">
+        🎆 <strong>Tokyo New Year's Eve:</strong><br/>
+        Come back on December 31 right before midnight for a live sky countdown &amp; fireworks! ✨
+      </div>
+    `;
+  }
+}
+
 function closeStarModal() {
   starModal.classList.remove("open");
   resetStarMediaElements();
   state.marry.gazingStar = null;
+}
+
+function renderPolaroidEventCard(star, introText) {
+  const slot = star.slotKey;
+  const entry = state.eventMedia[slot] || { photo: "", note: "" };
+  modalText.textContent = introText;
+
+  const imgHtml = entry.photo
+    ? `<img src="${entry.photo}" alt="${escapeHtml(star.title)}" />`
+    : `<span style="padding:24px;">${escapeHtml(star.placeholder)}</span>`;
+
+  const captionDisplay = entry.note
+    ? escapeHtml(entry.note)
+    : star.defaultCaption;
+
+  customContentArea.innerHTML = `
+    <div class="polaroid-card">
+      <div class="polaroid-slot">${imgHtml}</div>
+      <div class="polaroid-caption-area" id="polaroidCaptionTrigger" title="Tap to write a note">
+        <div class="polaroid-note-text">${captionDisplay}</div>
+        <div class="polaroid-sub-hint">${escapeHtml(star.dateStamp)} — ✏️ Tap to write a note</div>
+      </div>
+    </div>
+
+    <div class="polaroid-note-editor" id="polaroidNoteEditor">
+      <input
+        type="text"
+        id="polaroidNoteInput"
+        class="polaroid-note-input"
+        maxlength="140"
+        placeholder="Write your memory note here..."
+        value="${escapeHtml(entry.note)}"
+      />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" id="cancelPolaroidNoteBtn">Cancel</button>
+        <button class="btn" id="savePolaroidNoteBtn">Save ♥</button>
+      </div>
+    </div>
+
+    <div class="upload-row">
+      <button class="btn" id="pickEventPhotoBtn">${entry.photo ? "Change Photo" : "Upload Photo"}</button>
+      <button class="btn" id="editPolaroidNoteBtn">${entry.note ? "✏️ Edit Note" : "✏️ Write a Note"}</button>
+      ${entry.photo ? `<button class="btn" id="clearEventPhotoBtn">Remove Photo</button>` : ""}
+    </div>
+  `;
+
+  const editorBox = document.getElementById("polaroidNoteEditor");
+  const noteInput = document.getElementById("polaroidNoteInput");
+
+  const openEditor = () => {
+    editorBox.classList.add("open");
+    noteInput.focus();
+    noteInput.setSelectionRange(noteInput.value.length, noteInput.value.length);
+  };
+
+  const saveNote = () => {
+    if (!state.eventMedia[slot]) state.eventMedia[slot] = { photo: "", note: "" };
+    state.eventMedia[slot].note = noteInput.value.trim();
+    try {
+      localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
+    } catch (_) {}
+    renderUnlockedDec19Content(star);
+  };
+
+  document.getElementById("polaroidCaptionTrigger").onclick = openEditor;
+  document.getElementById("editPolaroidNoteBtn").onclick = openEditor;
+  document.getElementById("cancelPolaroidNoteBtn").onclick = () => editorBox.classList.remove("open");
+  document.getElementById("savePolaroidNoteBtn").onclick = saveNote;
+  noteInput.onkeydown = (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      saveNote();
+    }
+  };
+
+  document.getElementById("pickEventPhotoBtn").onclick = () => {
+    state.activeUploadSlot = slot;
+    eventPhotoInput.click();
+  };
+
+  const clearBtn = document.getElementById("clearEventPhotoBtn");
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      if (state.eventMedia[slot]) {
+        state.eventMedia[slot].photo = "";
+        try {
+          localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
+        } catch (_) {}
+      }
+      renderUnlockedDec19Content(star);
+    };
+  }
 }
 
 function renderUnlockedDec19Content(star) {
@@ -2735,85 +3292,25 @@ function renderUnlockedDec19Content(star) {
       </div>
     `;
   } else if (star.type === "polaroid") {
-    modalText.textContent = "Upload the photo we take on the day we first meet in Tokyo and write your own memory note underneath.";
-    const imgHtml = state.reunionPhotoDataUrl
-      ? `<img src="${state.reunionPhotoDataUrl}" alt="Tokyo Reunion Photo" />`
-      : `<span style="padding:24px;">[ 19.12.2026 — FIRST REUNION PHOTO ]</span>`;
-
-    const captionDisplay = state.reunionNote
-      ? escapeHtml(state.reunionNote)
-      : "Tokyo Reunion Memory ♥";
-
-    customContentArea.innerHTML = `
-      <div class="polaroid-card">
-        <div class="polaroid-slot">${imgHtml}</div>
-        <div class="polaroid-caption-area" id="polaroidCaptionTrigger" title="Tap to write a note">
-          <div class="polaroid-note-text">${captionDisplay}</div>
-          <div class="polaroid-sub-hint">19.12.2026 • Tokyo — ✏️ Tap to write a note</div>
-        </div>
-      </div>
-
-      <div class="polaroid-note-editor" id="polaroidNoteEditor">
-        <input
-          type="text"
-          id="polaroidNoteInput"
-          class="polaroid-note-input"
-          maxlength="140"
-          placeholder="Leave a note for this moment... (e.g. Our first glance ♥)"
-          value="${escapeHtml(state.reunionNote)}"
-        />
-        <div style="display:flex; gap:8px; justify-content:flex-end;">
-          <button class="btn" id="cancelPolaroidNoteBtn">Cancel</button>
-          <button class="btn" id="savePolaroidNoteBtn">Save ♥</button>
-        </div>
-      </div>
-
-      <div class="upload-row">
-        <button class="btn" id="pickReunionPhotoBtn">${state.reunionPhotoDataUrl ? "Change Photo" : "Upload Photo"}</button>
-        <button class="btn" id="editPolaroidNoteBtn">${state.reunionNote ? "✏️ Edit Note" : "✏️ Write a Note"}</button>
-        ${state.reunionPhotoDataUrl ? `<button class="btn" id="clearReunionPhotoBtn">Remove Photo</button>` : ""}
-      </div>
-    `;
-
-    const editorBox = document.getElementById("polaroidNoteEditor");
-    const noteInput = document.getElementById("polaroidNoteInput");
-
-    const openEditor = () => {
-      editorBox.classList.add("open");
-      noteInput.focus();
-      noteInput.setSelectionRange(noteInput.value.length, noteInput.value.length);
-    };
-
-    const saveNote = () => {
-      state.reunionNote = noteInput.value.trim();
-      if (state.reunionNote) {
-        localStorage.setItem(STORAGE_REUNION_NOTE_KEY, state.reunionNote);
-      } else {
-        localStorage.removeItem(STORAGE_REUNION_NOTE_KEY);
-      }
-      renderUnlockedDec19Content(star);
-    };
-
-    document.getElementById("polaroidCaptionTrigger").onclick = openEditor;
-    document.getElementById("editPolaroidNoteBtn").onclick = openEditor;
-    document.getElementById("cancelPolaroidNoteBtn").onclick = () => editorBox.classList.remove("open");
-    document.getElementById("savePolaroidNoteBtn").onclick = saveNote;
-    noteInput.onkeydown = (ev) => {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        saveNote();
-      }
-    };
-
-    document.getElementById("pickReunionPhotoBtn").onclick = () => reunionPhotoInput.click();
-    const clearBtn = document.getElementById("clearReunionPhotoBtn");
-    if (clearBtn) {
-      clearBtn.onclick = () => {
-        state.reunionPhotoDataUrl = "";
-        localStorage.removeItem(STORAGE_REUNION_PHOTO_KEY);
-        renderUnlockedDec19Content(star);
-      };
-    }
+    renderPolaroidEventCard(
+      star,
+      "Upload the photo we take on the day we first meet in Tokyo and write your memory note underneath."
+    );
+  } else if (star.type === "christmas") {
+    renderPolaroidEventCard(
+      star,
+      "Merry Christmas in Tokyo! Hope we got our Eggnog — upload our Christmas photo and write a note below 🎄🥛"
+    );
+  } else if (star.type === "comiket") {
+    renderPolaroidEventCard(
+      star,
+      "Denji & Power are back at Comiket! Upload our cosplay photo and save today's memory 🪚🩸"
+    );
+  } else if (star.type === "newyear") {
+    renderPolaroidEventCard(
+      star,
+      "Happy New Year in Tokyo! Upload our first photo of the new year under the fireworks 🎆♥"
+    );
   } else if (star.type === "coupons") {
     modalText.textContent = "3 special vouchers you can redeem anytime during our Tokyo trip (tap one to mark it used):";
     const listHtml = CONFIG.coupons.map(c => {
@@ -2983,23 +3480,61 @@ replayPixelBtn.onclick = () => {
 document.getElementById("closeModalBtn").onclick = closeStarModal;
 document.getElementById("okModalBtn").onclick = closeStarModal;
 
+document.getElementById("lanternBtn").onclick = () => {
+  getAudioContext();
+  releaseWishLantern();
+};
+
+/* Date Simulator Controls */
+const timeTestToggleBtn = document.getElementById("timeTestToggleBtn");
+const timeTestDrawer = document.getElementById("timeTestDrawer");
+const simDateStatus = document.getElementById("simDateStatus");
+
+timeTestToggleBtn.onclick = () => {
+  timeTestDrawer.classList.toggle("open");
+};
+
+timeTestDrawer.querySelectorAll("button[data-sim]").forEach(btn => {
+  btn.onclick = () => {
+    timeTestDrawer.querySelectorAll("button[data-sim]").forEach(b => b.classList.remove("active-date"));
+    btn.classList.add("active-date");
+    const val = btn.getAttribute("data-sim");
+    if (val === "live") {
+      state.simBaseTimestamp = null;
+      simDateStatus.textContent = "Active: Real Device Date";
+    } else {
+      state.simBaseTimestamp = new Date(val).getTime();
+      state.simStartRealTime = Date.now();
+      simDateStatus.textContent = "Simulating: " + val.replace("T", " ");
+    }
+    timeTestDrawer.classList.remove("open");
+  };
+});
+
 document.getElementById("resetTestBtn").onclick = () => {
   localStorage.removeItem(STORAGE_STARS_KEY);
   localStorage.removeItem(STORAGE_DEC19_KEY);
   localStorage.removeItem(STORAGE_DEC19_COUNT_KEY);
   localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
   localStorage.removeItem(STORAGE_COUPONS_KEY);
-  localStorage.removeItem(STORAGE_REUNION_PHOTO_KEY);
-  localStorage.removeItem(STORAGE_REUNION_NOTE_KEY);
+  localStorage.removeItem(STORAGE_EVENT_MEDIA_KEY);
+  localStorage.removeItem("mel_dec19_reunion_photo_v1");
+  localStorage.removeItem("mel_dec19_reunion_note_v1");
   location.reload();
 };
 
 function updateHUD() {
   const total = CONFIG.mainStars.length;
   document.getElementById("starCounter").textContent = `★ ${state.discoveredStars.size} / ${total}`;
+
+  const lanternBtn = document.getElementById("lanternBtn");
+  lanternBtn.style.display = state.dec19Unlocked ? "inline-block" : "none";
+
   if (state.discoveredStars.size === total) {
     document.getElementById("constellationBanner").style.display = "block";
-    document.getElementById("hintBar").textContent = "Straw Hat completed! Check out the 19.12 star at the top right ✨";
+    document.getElementById("hintBar").textContent = state.dec19Unlocked
+      ? "Tap the red ribbon for fireworks or release a wish lantern! 🏮🎆"
+      : "Straw Hat completed! Check out the 19.12 star at the top right ✨";
   }
 }
 updateHUD();
