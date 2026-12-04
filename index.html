@@ -358,24 +358,6 @@
 <script>
 const CONFIG = {
   unlockCode: "1912",
-  spriteSources: [
-    "sprites.png",
-    "sprites.jfif",
-    "Gemini_Generated_Image_bubc2abubc2abubc.jfif"
-  ],
-
-  /* 32x40 dama ızgarasına tam hizalı kesim koordinatları */
-  spriteRects: {
-    melIdle:     { rx: 0.050, ry: 0.028, rw: 0.102, rh: 0.145 },
-    melWalkA:    { rx: 0.056, ry: 0.183, rw: 0.094, rh: 0.145 },
-    melWalkB:    { rx: 0.308, ry: 0.183, rw: 0.096, rh: 0.145 },
-    baranIdle:   { rx: 0.054, ry: 0.338, rw: 0.096, rh: 0.147 },
-    baranWalkA:  { rx: 0.182, ry: 0.493, rw: 0.092, rh: 0.147 },
-    baranWalkB:  { rx: 0.312, ry: 0.493, rw: 0.092, rh: 0.147 },
-    benchGaze:   { rx: 0.040, ry: 0.650, rw: 0.264, rh: 0.163 },
-    benchHug:    { rx: 0.348, ry: 0.650, rw: 0.268, rh: 0.163 },
-    benchSmile:  { rx: 0.658, ry: 0.650, rw: 0.270, rh: 0.163 }
-  },
 
   mainStars: [
     { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.jpg", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
@@ -437,186 +419,605 @@ const CONFIG = {
   }
 };
 
-/* Görseldeki gri-beyaz dama tahtasını otomatik temizleyip şeffaf sprite canvas'ı üretir */
-let transparentSpriteCanvas = null;
+/* ============================================================================
+   SIFIR TAŞMALI, KESKİN 4 KARELİ PIXEL-ART SPRITE & ANİMASYON MOTORU
+   ============================================================================ */
+const SPRITE_BANK = {};
 
-function buildTransparentSpriteCanvas(img) {
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
+function bakePixelSprite(rows, palette) {
+  const h = rows.length;
+  const w = rows[0].length;
   const off = document.createElement("canvas");
   off.width = w;
   off.height = h;
-  const octx = off.getContext("2d", { willReadFrequently: true });
-  octx.drawImage(img, 0, 0);
+  const octx = off.getContext("2d");
+  octx.imageSmoothingEnabled = false;
 
-  const imgData = octx.getImageData(0, 0, w, h);
-  const data = imgData.data;
-
-  const isCheckerPixel = (idx) => {
-    const r = data[idx];
-    const g = data[idx + 1];
-    const b = data[idx + 2];
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    return (max - min) <= 18 && min >= 175;
-  };
-
-  const visited = new Uint8Array(w * h);
-  const queue = new Int32Array(w * h);
-  let head = 0;
-  let tail = 0;
-
-  const pushIfBg = (x, y) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const pos = y * w + x;
-    if (visited[pos]) return;
-    if (isCheckerPixel(pos * 4)) {
-      visited[pos] = 1;
-      queue[tail++] = pos;
-    }
-  };
-
-  for (let x = 0; x < w; x++) {
-    pushIfBg(x, 0);
-    pushIfBg(x, h - 1);
-  }
   for (let y = 0; y < h; y++) {
-    pushIfBg(0, y);
-    pushIfBg(w - 1, y);
-  }
-
-  while (head < tail) {
-    const pos = queue[head++];
-    data[pos * 4 + 3] = 0;
-    const x = pos % w;
-    const y = (pos - x) / w;
-    pushIfBg(x + 1, y);
-    pushIfBg(x - 1, y);
-    pushIfBg(x, y + 1);
-    pushIfBg(x, y - 1);
-  }
-
-  /* Bankın bacakları arasında kalan kapalı arka plan ceplerini de temizle */
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const pos = y * w + x;
-      if (visited[pos] || !isCheckerPixel(pos * 4)) continue;
-      let cluster = [pos];
-      visited[pos] = 1;
-      let ptr = 0;
-      while (ptr < cluster.length) {
-        const cur = cluster[ptr++];
-        const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
-        for (const n of neighbors) {
-          if (n >= 0 && n < w * h && !visited[n] && isCheckerPixel(n * 4)) {
-            visited[n] = 1;
-            cluster.push(n);
-          }
-        }
-      }
-      if (cluster.length >= 28) {
-        for (const p of cluster) data[p * 4 + 3] = 0;
-      }
+    const row = rows[y];
+    for (let x = 0; x < w; x++) {
+      const ch = row[x];
+      if (ch === "." || !palette[ch]) continue;
+      octx.fillStyle = palette[ch];
+      octx.fillRect(x, y, 1, 1);
     }
   }
-
-  octx.putImageData(imgData, 0, 0);
-  transparentSpriteCanvas = off;
+  return off;
 }
 
-(function loadSpriteSheetWithFallback(index = 0) {
-  if (index >= CONFIG.spriteSources.length) return;
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => buildTransparentSpriteCanvas(img);
-  img.onerror = () => loadSpriteSheetWithFallback(index + 1);
-  img.src = CONFIG.spriteSources[index];
-})();
+(function initCrispPixelSprites() {
+  const MEL_PAL = {
+    O: "#170b14", // koyu dış hat
+    H: "#5e1526", // bordo saç gölge
+    h: "#8f223b", // bordo saç ana
+    l: "#bd3856", // saç parlama
+    S: "#f7cbb7", // ten
+    s: "#dfa790", // ten gölge
+    E: "#181326", // göz
+    b: "#f2859b", // yanak
+    R: "#dc2638", // kırmızı ceket
+    r: "#9b1523", // ceket gölge
+    W: "#f8fafc", // beyaz iç bluz
+    K: "#334155", // koyu gri etek
+    k: "#1e293b", // etek pile gölge
+    B: "#18181b", // koyu bot
+    g: "#52525b"  // bot parlama
+  };
 
-function drawSheetFrame(rectKey, centerX, bottomY, targetH, flipX = false) {
-  const r = CONFIG.spriteRects[rectKey];
-  if (!transparentSpriteCanvas || !r) {
-    const w = targetH * 0.55;
-    ctx.save();
-    ctx.fillStyle = rectKey.startsWith("mel") ? "#df2e38" : "#4f5a3e";
-    ctx.fillRect(Math.round(centerX - w / 2), Math.round(bottomY - targetH), Math.round(w), Math.round(targetH));
-    ctx.restore();
-    return;
+  const BARAN_PAL = {
+    O: "#141118", // koyu dış hat
+    H: "#2e1a10", // koyu kahve saç/sakal
+    h: "#4e2f1e", // saç parlama
+    S: "#ecc0a8", // ten
+    s: "#cfa086", // ten gölge
+    E: "#18151c", // göz
+    J: "#58603f", // haki ceket
+    j: "#3d442b", // ceket gölge
+    T: "#1e293b", // koyu tişört
+    P: "#3c3e2c", // haki/kahve pantolon
+    p: "#25271a", // pantolon arka bacak gölge
+    B: "#1d1613", // kahve bot
+    g: "#544237"  // bot parlama
+  };
+
+  /* MEL — Ön Duruş (Idle 0 & Idle 1 Nefes) — 24x36 */
+  const melIdle0 = [
+    "........................",
+    "........................",
+    ".......OOOOOOOOOO.......",
+    "......OOhhhhhhhhOO......",
+    ".....OhhllllllllhhO.....",
+    "....OhhllhhhhhhllhhO....",
+    "....OhhlSSSSSSSSlhhO....",
+    "...OhhhlSSSSSSSSlhhhO...",
+    "...OhhhSEESSSSSEEshhO...",
+    "...OhhhSbSSSSSSbSshhO...",
+    "...OhhhhSSSSSSSShhhhO...",
+    "...OhhhhhSssssShhhhhO...",
+    "...OhhhOORRRRRROOhhhO...",
+    "...OhhORRrWWWWWrROhhO...",
+    "...OhhORrWWWWWWWrROhO...",
+    "...OhhORrWWWWWWWrROhO...",
+    "...OhhOSRrWWWWWWrSOhO...",
+    "....OhOSRrWWWWWrRSOh....",
+    "....OhOSSOkkkkkOSSO.....",
+    ".....O.OOKkKkKkKOO......",
+    ".......OKkKkKkKkKO......",
+    ".......OKkKkKkKkKO......",
+    ".......OOOOOOOOOOO......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OBBO.OBBO.......",
+    "........OgBO.OBgO.......",
+    "........OBBO.OBBO.......",
+    ".......OOBBO.OBBOO......",
+    ".......OOOOO.OOOOO......",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  const melIdle1 = [
+    "........................",
+    "........................",
+    "........................",
+    ".......OOOOOOOOOO.......",
+    "......OOhhhhhhhhOO......",
+    ".....OhhllllllllhhO.....",
+    "....OhhllhhhhhhllhhO....",
+    "....OhhlSSSSSSSSlhhO....",
+    "...OhhhlSSSSSSSSlhhhO...",
+    "...OhhhSEESSSSSEEshhO...",
+    "...OhhhSbSSSSSSbSshhO...",
+    "...OhhhhSSSSSSSShhhhO...",
+    "...OhhhhhSssssShhhhhO...",
+    "...OhhhOORRRRRROOhhhO...",
+    "...OhhORRrWWWWWrROhhO...",
+    "...OhhORrWWWWWWWrROhO...",
+    "...OhhOSRrWWWWWWrSOhO...",
+    "....OhOSRrWWWWWrRSOh....",
+    "....OhOSSOkkkkkOSSO.....",
+    ".....O.OOKkKkKkKOO......",
+    ".......OKkKkKkKkKO......",
+    ".......OKkKkKkKkKO......",
+    ".......OOOOOOOOOOO......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OSSO.OSSO.......",
+    "........OBBO.OBBO.......",
+    "........OgBO.OBgO.......",
+    "........OBBO.OBBO.......",
+    ".......OOBBO.OBBOO......",
+    ".......OOOOO.OOOOO......",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  /* MEL — 4 Kareli Yan Yürüyüş Döngüsü (Sola dönük; sağa yürürken aynalanır) — 24x36 */
+  const melWalk0 = [
+    "........................",
+    ".......OOOOOOOOO........",
+    "......OOhhhhhhhOO.......",
+    ".....OhhllllllhhhO......",
+    "....OhhlSSSSSSlhhhO.....",
+    "....OhhSEESSSSShhhO.....",
+    "....OhhSbSSSSSShhhhO....",
+    "....OhhhSSSSSShhhhhO....",
+    ".....OhhhSsssOhhhhhO....",
+    "......OOORRRROhhhhhO....",
+    ".....OOWWRRRRrOhhhhO....",
+    ".....OOWWRRRRrOOOhh.....",
+    ".....OOWWRRrrSSSO.......",
+    "......OORRRRrSSSO.......",
+    ".......OkkkkkOSSO.......",
+    "......OKkKkKkKOO........",
+    ".....OKkKkKkKkKO........",
+    ".....OKkKkKkKkKO........",
+    ".....OOOOOOOOOOO........",
+    "......OSSO...OSSO.......",
+    ".....OSSO.....OSSO......",
+    "....OSSO.......OSSO.....",
+    "....OSSO........OSSO....",
+    "....OBBO........OBBO....",
+    "...OOBgO........OgBOO...",
+    "...OBBBO........OBBBO...",
+    "...OOOOO........OOOOO...",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  const melWalk1 = [
+    "........................",
+    "........................",
+    ".......OOOOOOOOO........",
+    "......OOhhhhhhhOO.......",
+    ".....OhhllllllhhhO......",
+    "....OhhlSSSSSSlhhhO.....",
+    "....OhhSEESSSSShhhO.....",
+    "....OhhSbSSSSSShhhhO....",
+    "....OhhhSSSSSShhhhhO....",
+    ".....OhhhSsssOhhhhhO....",
+    "......OOORRRROhhhhhO....",
+    "......OOWRRRROhhhhO.....",
+    "......OOWRRRrSSOO.......",
+    "......OORRRRrSSO........",
+    ".......OkkkkkSSO........",
+    "......OKkKkKkKOO........",
+    "......OKkKkKkKkO........",
+    "......OKkKkKkKkO........",
+    "......OOOOOOOOOO........",
+    "........OSSSSO..........",
+    "........OSSSSO..........",
+    "........OSSSSO..........",
+    "........OSSSSO..........",
+    "........OBBBBO..........",
+    ".......OOBggBO..........",
+    ".......OBBBBBO..........",
+    ".......OOOOOOO..........",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  const melWalk2 = [
+    "........................",
+    ".......OOOOOOOOO........",
+    "......OOhhhhhhhOO.......",
+    ".....OhhllllllhhhO......",
+    "....OhhlSSSSSSlhhhO.....",
+    "....OhhSEESSSSShhhO.....",
+    "....OhhSbSSSSSShhhhO....",
+    "....OhhhSSSSSShhhhhO....",
+    ".....OhhhSsssOhhhhhO....",
+    "......OOORRRROhhhhhO....",
+    "......OOWRRRROhhhhhO....",
+    "......OOWRRRRrOOOhh.....",
+    "......OORRRRRrSSO.......",
+    "......OORRRRRrSSO.......",
+    ".......OkkkkkOSSO.......",
+    "......OKkKkKkKOO........",
+    ".....OKkKkKkKkKO........",
+    ".....OKkKkKkKkKO........",
+    ".....OOOOOOOOOOO........",
+    ".......OSSO..OSSO.......",
+    "......OSSO....OSSO......",
+    ".....OSSO......OSSO.....",
+    "....OSSO........OSSO....",
+    "....OBBO........OBBO....",
+    "...OOBgO........OgBOO...",
+    "...OBBBO........OBBBO...",
+    "...OOOOO........OOOOO...",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  /* BARAN — Ön Duruş (Idle 0 & Idle 1 Nefes) — 24x36 */
+  const baranIdle0 = [
+    "........................",
+    ".......OOOOOOOOOO.......",
+    "......OOHhhhhhhhOO......",
+    ".....OHhHHHHHHHHhHO.....",
+    ".....OHHSSSSSSSSSHO.....",
+    ".....OHSSSSSSSSSSHO.....",
+    ".....OHSEESSSSEESHO.....",
+    ".....OHSSSSSSSSSSHO.....",
+    ".....OHHSSSSSSSSSHO.....",
+    ".....OHHHSSSSSSHHHO.....",
+    "......OHHHHHHHHHHO......",
+    ".......OOSSSSSSOO.......",
+    ".....OOOJJTTTTJJOOO.....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OSSjJTTTTTTJjSSO....",
+    "....OSSOOPPPPPPOOOSSO...",
+    ".....OO.OPPPPPPO..OO....",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OBBOOBBO........",
+    "........OgBOOBgO........",
+    ".......OOBBOOBBOO.......",
+    ".......OOOOO.OOOO.......",
+    "........................",
+    "........................"
+  ];
+
+  const baranIdle1 = [
+    "........................",
+    "........................",
+    ".......OOOOOOOOOO.......",
+    "......OOHhhhhhhhOO......",
+    ".....OHhHHHHHHHHhHO.....",
+    ".....OHHSSSSSSSSSHO.....",
+    ".....OHSSSSSSSSSSHO.....",
+    ".....OHSEESSSSEESHO.....",
+    ".....OHSSSSSSSSSSHO.....",
+    ".....OHHSSSSSSSSSHO.....",
+    ".....OHHHSSSSSSHHHO.....",
+    "......OHHHHHHHHHHO......",
+    ".......OOSSSSSSOO.......",
+    ".....OOOJJTTTTJJOOO.....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OJJjJTTTTTTJjJJO....",
+    "....OSSjJTTTTTTJjSSO....",
+    "....OSSOOPPPPPPOOOSSO...",
+    ".....OO.OPPPPPPO..OO....",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OPPpPPPO........",
+    "........OBBOOBBO........",
+    "........OgBOOBgO........",
+    ".......OOBBOOBBOO.......",
+    ".......OOOOO.OOOO.......",
+    "........................",
+    "........................"
+  ];
+
+  /* BARAN — 4 Kareli Belirgin Adım Döngüsü (Sola dönük; sağa yürürken aynalanır) — 24x36 */
+  const baranWalk0 = [
+    ".......OOOOOOOOO........",
+    "......OOHhhhhhhOO.......",
+    ".....OHhHHHHHHHHHO......",
+    ".....OHSSSSSSSSSHO......",
+    ".....OHSEESSSSSSHO......",
+    ".....OHSSSSSSSSSHO......",
+    ".....OHHHSSSSSSSHO......",
+    "......OHHHHHHHHHO.......",
+    ".......OOSSSSSOO........",
+    "......OOTTJJJJJOO.......",
+    ".....OOTTTJJJJJjJO......",
+    ".....OOTTTJJjjSSSO......",
+    ".....OOTTTJJjJSSSO......",
+    "......OOTTJJjJSSO.......",
+    "......OOTTJJjJOO........",
+    ".......OPPPPPPO.........",
+    "......OPPP..OppO........",
+    ".....OPPP....OppO.......",
+    "....OPPP......OppO......",
+    "...OPPP........OppO.....",
+    "...OPPP.........OppO....",
+    "..OPPP..........OppO....",
+    "..OBBO..........OBBO....",
+    ".OOBgO..........OgBOO...",
+    ".OBBBO..........OBBBO...",
+    ".OOOOO..........OOOOO...",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  const baranWalk1 = [
+    "........................",
+    ".......OOOOOOOOO........",
+    "......OOHhhhhhhOO.......",
+    ".....OHhHHHHHHHHHO......",
+    ".....OHSSSSSSSSSHO......",
+    ".....OHSEESSSSSSHO......",
+    ".....OHSSSSSSSSSHO......",
+    ".....OHHHSSSSSSSHO......",
+    "......OHHHHHHHHHO.......",
+    ".......OOSSSSSOO........",
+    "......OOTTJJJJJOO.......",
+    "......OOTTJJJJjJO.......",
+    "......OOTTJJjJSSO.......",
+    "......OOTTJJjJSSO.......",
+    "......OOTTJJjJOO........",
+    ".......OPPPPPPO.........",
+    ".......OPPPpPPO.........",
+    ".......OPPPpPPO.........",
+    ".......OPPPpPPO.........",
+    ".......OPPPpPPO.........",
+    ".......OPPPpPPO.........",
+    ".......OPPPpPPO.........",
+    ".......OBBBBBBO.........",
+    "......OOBgBBgBO.........",
+    "......OBBBBBBBO.........",
+    "......OOOOOOOOO.........",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  const baranWalk2 = [
+    ".......OOOOOOOOO........",
+    "......OOHhhhhhhOO.......",
+    ".....OHhHHHHHHHHHO......",
+    ".....OHSSSSSSSSSHO......",
+    ".....OHSEESSSSSSHO......",
+    ".....OHSSSSSSSSSHO......",
+    ".....OHHHSSSSSSSHO......",
+    "......OHHHHHHHHHO.......",
+    ".......OOSSSSSOO........",
+    "......OOTTJJJJJOO.......",
+    "......OOTTJJJJjJO.......",
+    "......OOTTJJJJjJO.......",
+    "......OOTTJJjJSSO.......",
+    "......OOTTJJjJSSO.......",
+    "......OOTTJJjJOO........",
+    ".......OPPPPPPO.........",
+    "......OppO..OPPPO.......",
+    ".....OppO....OPPPO......",
+    "....OppO......OPPPO.....",
+    "...OppO........OPPPO....",
+    "...OppO.........OPPPO...",
+    "..OppO..........OPPPO...",
+    "..OBBO..........OBBO....",
+    ".OOBgO..........OgBOO...",
+    ".OBBBO..........OBBBO...",
+    ".OOOOO..........OOOOO...",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+
+  /* Ayak tabanlarının her karede zemine tam oturması için alt hizalama */
+  function alignBottom36(rawRows) {
+    const nonEmpty = rawRows.filter(r => r.replace(/\./g, "").length > 0);
+    const padTop = Math.max(0, 36 - nonEmpty.length);
+    const topRows = Array(padTop).fill(".".repeat(24));
+    return [...topRows, ...nonEmpty].slice(0, 36);
   }
 
-  const sw0 = transparentSpriteCanvas.width;
-  const sh0 = transparentSpriteCanvas.height;
-  const sx = Math.round(r.rx * sw0);
-  const sy = Math.round(r.ry * sh0);
-  const sw = Math.round(r.rw * sw0);
-  const sh = Math.round(r.rh * sh0);
+  SPRITE_BANK.melIdle0 = bakePixelSprite(alignBottom36(melIdle0), MEL_PAL);
+  SPRITE_BANK.melIdle1 = bakePixelSprite(alignBottom36(melIdle1), MEL_PAL);
+  SPRITE_BANK.melWalk0 = bakePixelSprite(alignBottom36(melWalk0), MEL_PAL);
+  SPRITE_BANK.melWalk1 = bakePixelSprite(alignBottom36(melWalk1), MEL_PAL);
+  SPRITE_BANK.melWalk2 = bakePixelSprite(alignBottom36(melWalk2), MEL_PAL);
+  SPRITE_BANK.melWalk3 = SPRITE_BANK.melWalk1;
 
-  const aspect = sw / Math.max(1, sh);
-  const targetW = targetH * aspect;
+  SPRITE_BANK.baranIdle0 = bakePixelSprite(alignBottom36(baranIdle0), BARAN_PAL);
+  SPRITE_BANK.baranIdle1 = bakePixelSprite(alignBottom36(baranIdle1), BARAN_PAL);
+  SPRITE_BANK.baranWalk0 = bakePixelSprite(alignBottom36(baranWalk0), BARAN_PAL);
+  SPRITE_BANK.baranWalk1 = bakePixelSprite(alignBottom36(baranWalk1), BARAN_PAL);
+  SPRITE_BANK.baranWalk2 = bakePixelSprite(alignBottom36(baranWalk2), BARAN_PAL);
+  SPRITE_BANK.baranWalk3 = SPRITE_BANK.baranWalk1;
+})();
+
+function drawCrispCharacterSprite(spriteKey, centerX, bottomY, targetH, flipX = false) {
+  const spr = SPRITE_BANK[spriteKey];
+  if (!spr) return;
+  const aspect = spr.width / spr.height;
+  const targetW = Math.round(targetH * aspect);
+  const drawH = Math.round(targetH);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(Math.round(centerX), Math.round(bottomY));
   if (flipX) ctx.scale(-1, 1);
-  ctx.drawImage(
-    transparentSpriteCanvas,
-    sx, sy, sw, sh,
-    Math.round(-targetW / 2), Math.round(-targetH),
-    Math.round(targetW), Math.round(targetH)
-  );
+  ctx.drawImage(spr, Math.round(-targetW / 2), -drawH, targetW, drawH);
   ctx.restore();
 }
 
-function drawCoupleBenchFromSheet(melX, baranX, groundY, targetH, mode, time) {
-  const midX = (melX + baranX) / 2;
-  const rectKey = mode === "hug" ? "benchHug" : (mode === "smile" ? "benchSmile" : "benchGaze");
-  const r = CONFIG.spriteRects[rectKey];
+/* Yıldız izlerken banka oturan çift sahnesi — sıfır taşma, sıfır dama kalıntısı */
+function drawCoupleBenchScene(melX, baranX, groundY, charH, mode, time) {
+  const midX = Math.round((melX + baranX) / 2);
+  const scale = charH / 36;
+  const px = (v) => Math.round(v * scale);
 
-  const aspect = transparentSpriteCanvas
-    ? (r.rw * transparentSpriteCanvas.width) / Math.max(1, r.rh * transparentSpriteCanvas.height)
-    : 1.63;
-
-  const benchH = targetH * 1.08;
-  const benchW = benchH * aspect;
+  const benchW = px(44);
+  const seatY = Math.round(groundY - px(10));
+  const backTopY = Math.round(groundY - px(22));
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  if (transparentSpriteCanvas) {
-    const sw0 = transparentSpriteCanvas.width;
-    const sh0 = transparentSpriteCanvas.height;
-    const sx = Math.round(r.rx * sw0);
-    const sy = Math.round(r.ry * sh0);
-    const sw = Math.round(r.rw * sw0);
-    const sh = Math.round(r.rh * sh0);
 
-    ctx.drawImage(
-      transparentSpriteCanvas,
-      sx, sy, sw, sh,
-      Math.round(midX - benchW / 2),
-      Math.round(groundY - benchH),
-      Math.round(benchW),
-      Math.round(benchH)
-    );
+  /* Bank sırt tahtaları ve demir ayaklar */
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(midX - Math.round(benchW / 2) + px(3), backTopY, px(2), px(22));
+  ctx.fillRect(midX + Math.round(benchW / 2) - px(5), backTopY, px(2), px(22));
+
+  ctx.fillStyle = "#7c4722";
+  ctx.fillRect(midX - Math.round(benchW / 2) + px(2), backTopY + px(2), benchW - px(4), px(3));
+  ctx.fillRect(midX - Math.round(benchW / 2) + px(2), backTopY + px(7), benchW - px(4), px(3));
+
+  /* Oturma tahtası */
+  ctx.fillStyle = "#96582a";
+  ctx.fillRect(midX - Math.round(benchW / 2), seatY, benchW, px(3));
+  ctx.fillStyle = "#5c3317";
+  ctx.fillRect(midX - Math.round(benchW / 2), seatY + px(3), benchW, px(2));
+
+  /* Kolçaklar */
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(midX - Math.round(benchW / 2), seatY - px(4), px(2), px(14));
+  ctx.fillRect(midX + Math.round(benchW / 2) - px(2), seatY - px(4), px(2), px(14));
+
+  const lean = mode === "hug" ? px(2) : 0;
+  const melSeatX = midX - px(8) + lean;
+  const baranSeatX = midX + px(8) - lean;
+
+  /* Mel oturuş */
+  ctx.fillStyle = "#8f223b";
+  ctx.fillRect(melSeatX - px(5), seatY - px(19), px(10), px(12));
+  ctx.fillStyle = "#f7cbb7";
+  ctx.fillRect(melSeatX - px(3), seatY - px(17), px(6), px(6));
+  ctx.fillStyle = "#dc2638";
+  ctx.fillRect(melSeatX - px(4), seatY - px(11), px(8), px(7));
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(melSeatX - px(4), seatY - px(4), px(8), px(4));
+  ctx.fillStyle = "#f7cbb7";
+  ctx.fillRect(melSeatX - px(3), seatY + px(1), px(2), px(6));
+  ctx.fillRect(melSeatX + px(1), seatY + px(1), px(2), px(6));
+  ctx.fillStyle = "#18181b";
+  ctx.fillRect(melSeatX - px(3), seatY + px(7), px(2), px(3));
+  ctx.fillRect(melSeatX + px(1), seatY + px(7), px(2), px(3));
+
+  /* Baran oturuş */
+  ctx.fillStyle = "#3b2214";
+  ctx.fillRect(baranSeatX - px(4), seatY - px(21), px(8), px(4));
+  ctx.fillStyle = "#ecc0a8";
+  ctx.fillRect(baranSeatX - px(3), seatY - px(17), px(6), px(6));
+  ctx.fillStyle = "#3b2214";
+  ctx.fillRect(baranSeatX - px(3), seatY - px(13), px(6), px(2));
+  ctx.fillStyle = "#58603f";
+  ctx.fillRect(baranSeatX - px(5), seatY - px(11), px(10), px(8));
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(baranSeatX - px(2), seatY - px(11), px(4), px(8));
+  ctx.fillStyle = "#3c3e2c";
+  ctx.fillRect(baranSeatX - px(4), seatY - px(3), px(3), px(10));
+  ctx.fillRect(baranSeatX + px(1), seatY - px(3), px(3), px(10));
+  ctx.fillStyle = "#1d1613";
+  ctx.fillRect(baranSeatX - px(4), seatY + px(7), px(3), px(3));
+  ctx.fillRect(baranSeatX + px(1), seatY + px(7), px(3), px(3));
+
+  if (mode === "hug") {
+    ctx.fillStyle = "#58603f";
+    ctx.fillRect(melSeatX - px(1), seatY - px(9), baranSeatX - melSeatX + px(2), px(3));
+  }
+
+  /* Yüz ifadeleri (gaze: yukarı bakış, smile/hug: birbirine gülümseme) */
+  ctx.fillStyle = "#181326";
+  if (mode === "gaze") {
+    ctx.fillRect(melSeatX - px(2), seatY - px(16), px(1), px(1));
+    ctx.fillRect(melSeatX + px(1), seatY - px(16), px(1), px(1));
+    ctx.fillRect(baranSeatX - px(2), seatY - px(16), px(1), px(1));
+    ctx.fillRect(baranSeatX + px(1), seatY - px(16), px(1), px(1));
   } else {
-    ctx.fillStyle = "#6f4528";
-    ctx.fillRect(Math.round(midX - 38), Math.round(groundY - 24), 76, 24);
+    ctx.fillRect(melSeatX, seatY - px(15), px(1), px(1));
+    ctx.fillRect(melSeatX + px(2), seatY - px(15), px(1), px(1));
+    ctx.fillRect(baranSeatX - px(2), seatY - px(15), px(1), px(1));
+    ctx.fillRect(baranSeatX, seatY - px(15), px(1), px(1));
   }
 
   const bob = Math.sin(time * 0.005) * 4;
   ctx.textAlign = "center";
   if (mode === "hug") {
-    ctx.font = "bold 18px 'Pixelify Sans'";
+    ctx.font = "bold 17px 'Pixelify Sans'";
     ctx.fillStyle = "#ff3366";
-    ctx.fillText("♥ ♥", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
+    ctx.fillText("♥ ♥", midX, Math.round(backTopY - 8 + bob));
   } else if (mode === "smile") {
     ctx.font = "16px 'Pixelify Sans'";
     ctx.fillStyle = "#ff5d8f";
-    ctx.fillText("♥", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
+    ctx.fillText("♥", midX, Math.round(backTopY - 8 + bob));
   } else {
     ctx.font = "15px 'Pixelify Sans'";
     ctx.fillStyle = "#ffd460";
-    ctx.fillText("✦", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
+    ctx.fillText("✦", midX, Math.round(backTopY - 8 + bob));
   }
+
   ctx.restore();
 }
 
@@ -1205,7 +1606,9 @@ function updateAndDrawAirplane(dt, time) {
     showSpeechBubble(ap.endX, ap.endY - 14, "Haneda yaklaşması tamam! ✈️", "#6be8ff");
     state.airplane = null;
     state.baran.active = true;
-    state.baran.x = 1.08;
+    state.baran.x = 1.06;
+    state.baran.walking = true;
+    state.baran.facing = -1;
   }
 }
 
@@ -1375,6 +1778,14 @@ function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, time) {
   ctx.restore();
 }
 
+function setMelWalkDestination(targetX) {
+  state.mel.targetX = targetX;
+  if (Math.abs(targetX - state.mel.x) > 0.004) {
+    state.mel.sittingTogether = false;
+    state.mel.gazingStar = null;
+  }
+}
+
 function updateAndRender(time) {
   const dt = Math.min((time - state.lastFrameTime) / 1000, 0.05);
   state.lastFrameTime = time;
@@ -1450,20 +1861,22 @@ function updateAndRender(time) {
         state.starRevealTimer = setTimeout(() => {
           state.starRevealTimer = null;
           openStarModal(starToWatch);
-        }, 1650);
+        }, 1450);
       }
     }
   }
 
+  /* Baran hareket ve adım senkronizasyonu */
   if (state.baran.active) {
-    const spacing = canvas.width < 500 ? 0.085 : 0.056;
-    const desiredOffset = state.mel.x > 0.74 ? -spacing : spacing;
+    const spacing = canvas.width < 500 ? 0.095 : 0.062;
+    const refMelX = state.mel.walking ? state.mel.targetX : state.mel.x;
+    const desiredOffset = refMelX > 0.72 ? -spacing : spacing;
     state.baran.targetX = Math.max(0.10, Math.min(0.90, state.mel.x + desiredOffset));
 
     const bdx = state.baran.targetX - state.baran.x;
-    const baranSpeed = Math.abs(bdx) > 0.25 ? 0.23 : walkSpeed;
+    const baranSpeed = Math.abs(bdx) > 0.22 ? 0.23 : walkSpeed;
 
-    if (Math.abs(bdx) > 0.005) {
+    if (Math.abs(bdx) > 0.004) {
       state.baran.walking = true;
       state.baran.facing = bdx > 0 ? 1 : -1;
       state.baran.walkTimer += dt;
@@ -1472,53 +1885,56 @@ function updateAndRender(time) {
       state.baran.x = state.baran.targetX;
       state.baran.walking = false;
       state.baran.walkTimer = 0;
-      state.baran.facing = state.mel.walking
-        ? state.mel.facing
-        : (state.mel.x < state.baran.x ? -1 : 1);
+      if (!state.mel.walking) {
+        state.baran.facing = state.mel.x < state.baran.x ? -1 : 1;
+      }
     }
   }
 
   updateAndDrawStardust(promenadeY);
   updateAndDrawPropSparks(dt);
 
-  const charH = canvas.width < 500 ? 74 : 88;
-  const breathBob = !state.mel.walking && Math.floor(time / 550) % 2 === 0 ? 2 : 0;
+  const charH = canvas.width < 500 ? 76 : 90;
+  const idleFrameIdx = Math.floor(time / 550) % 2;
 
   const melDrawX = state.mel.x * canvas.width;
-  const melDrawY = promenadeY + 6 + breathBob;
+  const melDrawY = promenadeY + 4;
 
   const isSeatedPair = state.baran.active && state.mel.sittingTogether && !state.mel.walking && !state.baran.walking;
 
   if (isSeatedPair) {
     const baranDrawX = state.baran.x * canvas.width;
-    drawCoupleBenchFromSheet(melDrawX, baranDrawX, promenadeY + 6, charH * 0.92, state.coupleBenchMode, time);
+    drawCoupleBenchScene(melDrawX, baranDrawX, promenadeY + 4, charH, state.coupleBenchMode, time);
   } else {
-    const melStepFrame = Math.floor(state.mel.walkTimer * 8) % 2 === 0 ? "melWalkA" : "melWalkB";
-    const melBob = state.mel.walking && melStepFrame === "melWalkA" ? -2 : 0;
-    /* Görseldeki yürüme kareleri sola dönük olduğu için sağa yürürken (facing === 1) aynalıyoruz */
-    drawSheetFrame(
-      state.mel.walking ? melStepFrame : "melIdle",
+    /* Mel: 4 kareli adım döngüsü (sol adım -> geçiş -> sağ adım -> geçiş) */
+    const melStepIdx = Math.floor(state.mel.walkTimer * 6.5) % 4;
+    const melKey = state.mel.walking ? `melWalk${melStepIdx}` : `melIdle${idleFrameIdx}`;
+    const melStepBob = state.mel.walking && (melStepIdx === 0 || melStepIdx === 2) ? -2 : 0;
+
+    drawCrispCharacterSprite(
+      melKey,
       melDrawX,
-      melDrawY + melBob,
+      melDrawY + melStepBob,
       charH,
-      state.mel.walking ? (state.mel.facing === 1) : false
+      state.mel.walking && state.mel.facing === 1
     );
 
     if (state.baran.active) {
-      const baranStepFrame = Math.floor(state.baran.walkTimer * 8) % 2 === 0 ? "baranWalkA" : "baranWalkB";
-      const baranBob = state.baran.walking && baranStepFrame === "baranWalkA" ? -2 : 0;
+      /* Baran: 4 kareli adım döngüsü (sol adım -> geçiş -> sağ adım -> geçiş) */
+      const baranStepIdx = Math.floor(state.baran.walkTimer * 6.5) % 4;
+      const baranKey = state.baran.walking ? `baranWalk${baranStepIdx}` : `baranIdle${idleFrameIdx}`;
+      const baranStepBob = state.baran.walking && (baranStepIdx === 0 || baranStepIdx === 2) ? -2 : 0;
       const baranDrawX = state.baran.x * canvas.width;
-      const baranDrawY = promenadeY + 6 + breathBob;
 
-      /* Baran'ın yürüme kareleri de görselde sola dönük olduğu için sağa yürürken (facing === 1) aynalıyoruz */
-      drawSheetFrame(
-        state.baran.walking ? baranStepFrame : "baranIdle",
+      drawCrispCharacterSprite(
+        baranKey,
         baranDrawX,
-        baranDrawY + baranBob,
+        melDrawY + baranStepBob,
         charH,
-        state.baran.walking ? (state.baran.facing === 1) : false
+        state.baran.walking && state.baran.facing === 1
       );
 
+      /* İkisi de dururken başlarının tam ortasında kalp */
       if (!state.baran.walking && !state.mel.walking && Math.abs(state.mel.x - state.baran.x) < 0.22) {
         const midX = ((state.mel.x + state.baran.x) / 2) * canvas.width;
         const heartY = promenadeY - charH - 12 + Math.sin(time * 0.005) * 4;
@@ -1595,7 +2011,7 @@ function queueBuildingInteraction(zone) {
     state.mel.pendingZone = null;
     triggerZoneEffect(zone);
   } else {
-    state.mel.targetX = targetX;
+    setMelWalkDestination(targetX);
     state.mel.pendingZone = zone;
   }
 }
@@ -1622,7 +2038,7 @@ function startStarInteraction(starObj, targetX, promenadeY) {
       openStarModal(starObj);
     }, 900);
   } else {
-    state.mel.targetX = targetX;
+    setMelWalkDestination(targetX);
     state.mel.pendingStar = starObj;
   }
 }
@@ -1680,7 +2096,7 @@ canvas.addEventListener("click", (e) => {
 
   if (clickY > canvas.height * 0.62) {
     clearPendingStarReveal();
-    state.mel.targetX = Math.max(0.12, Math.min(0.88, clickX / canvas.width));
+    setMelWalkDestination(Math.max(0.12, Math.min(0.88, clickX / canvas.width)));
     state.mel.pendingStar = null;
     state.mel.pendingZone = null;
   }
@@ -1779,7 +2195,6 @@ function openStarModal(star) {
 function closeStarModal() {
   starModal.classList.remove("open");
   state.revealRunId++;
-  state.mel.sittingTogether = false;
   state.mel.gazingStar = null;
 }
 
