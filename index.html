@@ -346,7 +346,7 @@
       <div id="customContentArea"></div>
       <p class="modal-text" id="modalText"></p>
       <div class="modal-actions">
-        <button class="btn" id="replayPixelBtn">Tekrar İzle</button>
+        <button class="btn" id="replayPixelBtn" style="display:none;">Tekrar İzle</button>
         <button class="btn" id="okModalBtn">Devam Et</button>
       </div>
     </div>
@@ -364,16 +364,17 @@ const CONFIG = {
     "Gemini_Generated_Image_bubc2abubc2abubc.jfif"
   ],
 
+  /* 32x40 dama ızgarasına tam hizalı kesim koordinatları */
   spriteRects: {
-    melIdle:     { rx: 0.052, ry: 0.030, rw: 0.104, rh: 0.146 },
-    melWalkA:    { rx: 0.055, ry: 0.185, rw: 0.098, rh: 0.146 },
-    melWalkB:    { rx: 0.312, ry: 0.185, rw: 0.098, rh: 0.146 },
-    baranIdle:   { rx: 0.052, ry: 0.340, rw: 0.104, rh: 0.148 },
-    baranWalkA:  { rx: 0.182, ry: 0.495, rw: 0.098, rh: 0.148 },
-    baranWalkB:  { rx: 0.312, ry: 0.495, rw: 0.098, rh: 0.148 },
-    benchGaze:   { rx: 0.042, ry: 0.652, rw: 0.258, rh: 0.158 },
-    benchHug:    { rx: 0.352, ry: 0.652, rw: 0.258, rh: 0.158 },
-    benchSmile:  { rx: 0.662, ry: 0.652, rw: 0.258, rh: 0.158 }
+    melIdle:     { rx: 0.050, ry: 0.028, rw: 0.102, rh: 0.145 },
+    melWalkA:    { rx: 0.056, ry: 0.183, rw: 0.094, rh: 0.145 },
+    melWalkB:    { rx: 0.308, ry: 0.183, rw: 0.096, rh: 0.145 },
+    baranIdle:   { rx: 0.054, ry: 0.338, rw: 0.096, rh: 0.147 },
+    baranWalkA:  { rx: 0.182, ry: 0.493, rw: 0.092, rh: 0.147 },
+    baranWalkB:  { rx: 0.312, ry: 0.493, rw: 0.092, rh: 0.147 },
+    benchGaze:   { rx: 0.040, ry: 0.650, rw: 0.264, rh: 0.163 },
+    benchHug:    { rx: 0.348, ry: 0.650, rw: 0.268, rh: 0.163 },
+    benchSmile:  { rx: 0.658, ry: 0.650, rw: 0.270, rh: 0.163 }
   },
 
   mainStars: [
@@ -505,8 +506,6 @@ function buildTransparentSpriteCanvas(img) {
       let ptr = 0;
       while (ptr < cluster.length) {
         const cur = cluster[ptr++];
-        const cx = cur % w;
-        const cy = (cur - cx) / w;
         const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
         for (const n of neighbors) {
           if (n >= 0 && n < w * h && !visited[n] && isCheckerPixel(n * 4)) {
@@ -693,7 +692,17 @@ const STORAGE_DEC19_VISITED_KEY = "mel_dec19_visited_v10";
 const STORAGE_COUPONS_KEY = "mel_used_coupons_v10";
 const STORAGE_REUNION_PHOTO_KEY = "mel_dec19_reunion_photo_v1";
 
-const discoveredArr = JSON.parse(localStorage.getItem(STORAGE_STARS_KEY) || "[]");
+function computeContiguousUnlockedCount(discoveredSet) {
+  let contiguous = 0;
+  while (contiguous < CONFIG.mainStars.length && discoveredSet.has(contiguous + 1)) {
+    contiguous++;
+  }
+  return Math.min(CONFIG.mainStars.length, contiguous + 1);
+}
+
+const rawDiscovered = JSON.parse(localStorage.getItem(STORAGE_STARS_KEY) || "[]")
+  .filter(id => Number.isInteger(id) && id >= 1 && id <= CONFIG.mainStars.length);
+const initialDiscoveredSet = new Set(rawDiscovered);
 const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
 const savedDec19Count = parseInt(localStorage.getItem(STORAGE_DEC19_COUNT_KEY) || "1", 10);
 const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_KEY) || "[]");
@@ -701,8 +710,8 @@ const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_
 const COUPLE_BENCH_MODES = ["gaze", "hug", "smile"];
 
 const state = {
-  discoveredStars: new Set(discoveredArr),
-  unlockedCount: Math.min(CONFIG.mainStars.length, discoveredArr.length + 1),
+  discoveredStars: initialDiscoveredSet,
+  unlockedCount: computeContiguousUnlockedCount(initialDiscoveredSet),
   dec19Unlocked: savedDec19Unlocked,
   dec19UnlockedCount: savedDec19Unlocked ? Math.max(2, savedDec19Count) : 1,
   dec19Visited: new Set(savedDec19Visited),
@@ -710,6 +719,8 @@ const state = {
   reunionPhotoDataUrl: localStorage.getItem(STORAGE_REUNION_PHOTO_KEY) || "",
   coupleBenchMode: "gaze",
   coupleBenchModeIndex: 0,
+  starRevealTimer: null,
+  revealRunId: 0,
   mel: {
     x: 0.45, targetX: 0.45, facing: 1, walking: false, sittingTogether: false,
     gazingStar: null, pendingStar: null, pendingZone: null, walkTimer: 0
@@ -732,6 +743,13 @@ const state = {
   synthTimer: null,
   lastFrameTime: performance.now()
 };
+
+function clearPendingStarReveal() {
+  if (state.starRevealTimer) {
+    clearTimeout(state.starRevealTimer);
+    state.starRevealTimer = null;
+  }
+}
 
 function pickNextCoupleBenchMode() {
   state.coupleBenchModeIndex = (state.coupleBenchModeIndex + 1) % COUPLE_BENCH_MODES.length;
@@ -1372,11 +1390,12 @@ function updateAndRender(time) {
 
   drawConstellationLines();
 
+  const nextMainStarId = state.unlockedCount;
   for (let i = 0; i < state.unlockedCount; i++) {
     const star = CONFIG.mainStars[i];
     const pos = getMainStarScreenPos(star);
     const isDiscovered = state.discoveredStars.has(star.id);
-    const isNextTarget = !isDiscovered && (i === state.unlockedCount - 1);
+    const isNextTarget = !isDiscovered && (star.id === nextMainStarId);
     drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, time);
   }
 
@@ -1427,7 +1446,9 @@ function updateAndRender(time) {
 
         spawnStardust(targetPos.x, targetPos.y, state.mel.x * canvas.width, promenadeY - 36);
 
-        setTimeout(() => {
+        clearPendingStarReveal();
+        state.starRevealTimer = setTimeout(() => {
+          state.starRevealTimer = null;
           openStarModal(starToWatch);
         }, 1650);
       }
@@ -1450,6 +1471,7 @@ function updateAndRender(time) {
     } else {
       state.baran.x = state.baran.targetX;
       state.baran.walking = false;
+      state.baran.walkTimer = 0;
       state.baran.facing = state.mel.walking
         ? state.mel.facing
         : (state.mel.x < state.baran.x ? -1 : 1);
@@ -1473,13 +1495,13 @@ function updateAndRender(time) {
   } else {
     const melStepFrame = Math.floor(state.mel.walkTimer * 8) % 2 === 0 ? "melWalkA" : "melWalkB";
     const melBob = state.mel.walking && melStepFrame === "melWalkA" ? -2 : 0;
-    /* Mel'in yürüme kareleri görselde sola dönük olduğu için sağa yürürken aynalıyoruz */
+    /* Görseldeki yürüme kareleri sola dönük olduğu için sağa yürürken (facing === 1) aynalıyoruz */
     drawSheetFrame(
       state.mel.walking ? melStepFrame : "melIdle",
       melDrawX,
       melDrawY + melBob,
       charH,
-      state.mel.walking ? (state.mel.facing === 1) : (state.mel.facing === -1)
+      state.mel.walking ? (state.mel.facing === 1) : false
     );
 
     if (state.baran.active) {
@@ -1488,12 +1510,13 @@ function updateAndRender(time) {
       const baranDrawX = state.baran.x * canvas.width;
       const baranDrawY = promenadeY + 6 + breathBob;
 
+      /* Baran'ın yürüme kareleri de görselde sola dönük olduğu için sağa yürürken (facing === 1) aynalıyoruz */
       drawSheetFrame(
         state.baran.walking ? baranStepFrame : "baranIdle",
         baranDrawX,
         baranDrawY + baranBob,
         charH,
-        state.baran.facing === -1
+        state.baran.walking ? (state.baran.facing === 1) : false
       );
 
       if (!state.baran.walking && !state.mel.walking && Math.abs(state.mel.x - state.baran.x) < 0.22) {
@@ -1564,6 +1587,7 @@ function triggerZoneEffect(zone) {
 }
 
 function queueBuildingInteraction(zone) {
+  clearPendingStarReveal();
   const targetX = Math.max(0.10, Math.min(0.90, zone.walkTargetX));
   state.mel.pendingStar = null;
 
@@ -1576,6 +1600,33 @@ function queueBuildingInteraction(zone) {
   }
 }
 
+function startStarInteraction(starObj, targetX, promenadeY) {
+  clearPendingStarReveal();
+  state.mel.pendingZone = null;
+
+  if (Math.abs(state.mel.x - targetX) <= 0.015 && !state.mel.walking) {
+    state.mel.pendingStar = null;
+    if (state.baran.active) {
+      pickNextCoupleBenchMode();
+      state.mel.sittingTogether = true;
+    }
+    state.mel.gazingStar = starObj;
+
+    const targetPos = starObj.category === "main"
+      ? getMainStarScreenPos(starObj)
+      : { x: starObj.x * canvas.width, y: starObj.y * canvas.height };
+
+    spawnStardust(targetPos.x, targetPos.y, state.mel.x * canvas.width, promenadeY - 36);
+    state.starRevealTimer = setTimeout(() => {
+      state.starRevealTimer = null;
+      openStarModal(starObj);
+    }, 900);
+  } else {
+    state.mel.targetX = targetX;
+    state.mel.pendingStar = starObj;
+  }
+}
+
 canvas.addEventListener("click", (e) => {
   getAudioContext();
 
@@ -1583,6 +1634,7 @@ canvas.addEventListener("click", (e) => {
   const clickX = e.clientX - rect.left;
   const clickY = e.clientY - rect.top;
   const hitRadius = 26;
+  const promenadeY = Math.round(canvas.height * 0.85);
 
   let closestTarget = null;
   let minDist = hitRadius;
@@ -1615,9 +1667,7 @@ canvas.addEventListener("click", (e) => {
   }
 
   if (closestTarget) {
-    state.mel.targetX = closestTarget.targetX;
-    state.mel.pendingStar = closestTarget.star;
-    state.mel.pendingZone = null;
+    startStarInteraction(closestTarget.star, closestTarget.targetX, promenadeY);
     return;
   }
 
@@ -1629,6 +1679,7 @@ canvas.addEventListener("click", (e) => {
   }
 
   if (clickY > canvas.height * 0.62) {
+    clearPendingStarReveal();
     state.mel.targetX = Math.max(0.12, Math.min(0.88, clickX / canvas.width));
     state.mel.pendingStar = null;
     state.mel.pendingZone = null;
@@ -1666,26 +1717,23 @@ function openStarModal(star) {
   state.activeStarObj = star;
   customContentArea.innerHTML = "";
   modalTitle.textContent = star.title;
+  replayPixelBtn.style.display = "none";
   playInteractionSFX("star");
 
   if (star.category === "main") {
     modalCard.classList.remove("cyan-theme");
     photoFrame.style.display = "block";
-    replayPixelBtn.style.display = "inline-block";
     modalText.textContent = star.text;
 
     state.discoveredStars.add(star.id);
     localStorage.setItem(STORAGE_STARS_KEY, JSON.stringify([...state.discoveredStars]));
-    if (star.id === state.unlockedCount && state.unlockedCount < CONFIG.mainStars.length) {
-      state.unlockedCount++;
-    }
+    state.unlockedCount = computeContiguousUnlockedCount(state.discoveredStars);
     updateHUD();
 
     playPixelReveal(star.photo, star.id);
   } else {
     modalCard.classList.add("cyan-theme");
     photoFrame.style.display = "none";
-    replayPixelBtn.style.display = "none";
 
     if (!state.dec19Unlocked) {
       modalText.textContent = "Bu yıldız 19 Aralık 2026'da Tokyo'da kavuştuğumuzda açılacak! Gizli kodu girerek test edebilirsin.";
@@ -1705,7 +1753,7 @@ function openStarModal(star) {
           localStorage.setItem(STORAGE_DEC19_COUNT_KEY, "2");
           localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
 
-          starModal.classList.remove("open");
+          closeStarModal();
           triggerAirplaneLanding();
         } else {
           alert("Kod yanlış ✨");
@@ -1726,6 +1774,13 @@ function openStarModal(star) {
   }
 
   starModal.classList.add("open");
+}
+
+function closeStarModal() {
+  starModal.classList.remove("open");
+  state.revealRunId++;
+  state.mel.sittingTogether = false;
+  state.mel.gazingStar = null;
 }
 
 function renderUnlockedDec19Content(star) {
@@ -1792,6 +1847,7 @@ function renderUnlockedDec19Content(star) {
 }
 
 function playPixelReveal(photoSrc, starId) {
+  const runId = ++state.revealRunId;
   const rCanvas = document.getElementById("revealCanvas");
   const rCtx = rCanvas.getContext("2d");
   const w = rCanvas.width, h = rCanvas.height;
@@ -1806,6 +1862,7 @@ function playPixelReveal(photoSrc, starId) {
     let idx = 0;
 
     function nextStep() {
+      if (runId !== state.revealRunId) return;
       const cols = steps[idx];
       const rows = Math.round(cols * (h / w));
       const temp = document.createElement("canvas");
@@ -1827,34 +1884,43 @@ function playPixelReveal(photoSrc, starId) {
   if (photoSrc) {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.onload = () => { sCtx.drawImage(img, 0, 0, w, h); runSteps(); };
-    img.onerror = () => drawPlaceholderCard(sCtx, w, h, starId, runSteps);
+    img.onload = () => {
+      if (runId !== state.revealRunId) return;
+      replayPixelBtn.style.display = "inline-block";
+      sCtx.drawImage(img, 0, 0, w, h);
+      runSteps();
+    };
+    img.onerror = () => {
+      if (runId !== state.revealRunId) return;
+      replayPixelBtn.style.display = "none";
+      drawPlaceholderCard(rCtx, w, h, starId);
+    };
     img.src = photoSrc;
   } else {
-    drawPlaceholderCard(sCtx, w, h, starId, runSteps);
+    replayPixelBtn.style.display = "none";
+    drawPlaceholderCard(rCtx, w, h, starId);
   }
 }
 
-function drawPlaceholderCard(sCtx, w, h, starId, callback) {
-  const grad = sCtx.createLinearGradient(0, 0, w, h);
+function drawPlaceholderCard(targetCtx, w, h, starId) {
+  const grad = targetCtx.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, "#1a2a5e");
   grad.addColorStop(1, "#0b122b");
-  sCtx.fillStyle = grad;
-  sCtx.fillRect(0, 0, w, h);
+  targetCtx.fillStyle = grad;
+  targetCtx.fillRect(0, 0, w, h);
 
-  sCtx.strokeStyle = "#ffd460";
-  sCtx.lineWidth = 4;
-  sCtx.strokeRect(14, 14, w - 28, h - 28);
+  targetCtx.strokeStyle = "#ffd460";
+  targetCtx.lineWidth = 4;
+  targetCtx.strokeRect(14, 14, w - 28, h - 28);
 
-  sCtx.fillStyle = "#ffd460";
-  sCtx.font = "bold 22px monospace";
-  sCtx.textAlign = "center";
-  sCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 12);
-  sCtx.fillStyle = "#dbe6ff";
-  sCtx.font = "14px monospace";
-  sCtx.fillText("Fotoğraf eklendiğinde burada", w / 2, h / 2 + 18);
-  sCtx.fillText("pixel-art animasyonuyla açılacak", w / 2, h / 2 + 38);
-  callback();
+  targetCtx.fillStyle = "#ffd460";
+  targetCtx.font = "bold 22px monospace";
+  targetCtx.textAlign = "center";
+  targetCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 12);
+  targetCtx.fillStyle = "#dbe6ff";
+  targetCtx.font = "14px monospace";
+  targetCtx.fillText("Fotoğraf eklendiğinde burada", w / 2, h / 2 + 18);
+  targetCtx.fillText("pixel-art animasyonuyla açılacak", w / 2, h / 2 + 38);
 }
 
 replayPixelBtn.onclick = () => {
@@ -1863,8 +1929,8 @@ replayPixelBtn.onclick = () => {
   }
 };
 
-document.getElementById("closeModalBtn").onclick = () => starModal.classList.remove("open");
-document.getElementById("okModalBtn").onclick = () => starModal.classList.remove("open");
+document.getElementById("closeModalBtn").onclick = closeStarModal;
+document.getElementById("okModalBtn").onclick = closeStarModal;
 
 document.getElementById("resetTestBtn").onclick = () => {
   localStorage.removeItem(STORAGE_STARS_KEY);
