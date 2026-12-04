@@ -342,6 +342,18 @@
       margin-bottom: 12px;
     }
 
+    .wish-display-box {
+      background: rgba(255, 212, 96, 0.10);
+      border: 2px solid var(--gold);
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 14px;
+      color: #fff8dc;
+      font-size: 16px;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+
     .coupon-list {
       display: flex;
       flex-direction: column;
@@ -486,7 +498,8 @@
   <div class="hud">
     <div class="hud-group">
       <div class="badge" id="starCounter">★ 0 / 11</div>
-      <button class="btn" id="toggleHatBtn" style="display:none;" title="Show or Hide Straw Hat Constellation">👒 HAT</button>
+      <button class="btn" id="showHatBtn" style="display:none;" title="Show Straw Hat Constellation">👒 SHOW HAT</button>
+      <button class="btn cyan-btn" id="viewWishBtn" style="display:none;" title="Read Your Sent Wish">🏮 WISH</button>
     </div>
     <div class="hud-group">
       <button class="btn cyan-btn" id="timeTestToggleBtn" title="Date Simulator for Testing">📅</button>
@@ -590,7 +603,6 @@ const CONFIG = {
     { id: 11, hx:  0.54, hy: -0.05, title: "Star #11 — The Tokyo Route", photo: "11.jpeg", text: "The Straw Hat is complete! See you in Tokyo on December 19..." }
   ],
 
-  /* 6 Stars arranged in a Heart Constellation ♥ on the upper right sky */
   dec19Stars: [
     { id: "dec1", label: "19.12", hx:  0.00, hy: -0.46, title: "Star #1 — Haneda Touchdown & Reunion", type: "gift" },
     { id: "dec2", label: "19.12", hx: -0.66, hy: -0.82, title: "Star #2 — First Reunion Frame", type: "polaroid", slotKey: "dec2", defaultCaption: "Tokyo Reunion Memory ♥", dateStamp: "19.12.2026 • Tokyo", placeholder: "[ 19.12.2026 — FIRST REUNION PHOTO ]" },
@@ -1193,7 +1205,7 @@ function updateAndDrawFloatingEmotes(dt) {
 }
 
 /* ============================================================================
-   SOUND EFFECTS ENGINE (SFX ONLY - NO BACKGROUND MUSIC)
+   SOUND EFFECTS ENGINE
    ============================================================================ */
 let sharedAudioCtx = null;
 
@@ -1323,13 +1335,16 @@ const state = {
   eventMedia: savedEventMedia,
   activeUploadSlot: "dec2",
 
-  /* Straw Hat Constellation Visibility (auto-hides during fireworks/countdown) */
-  hatVisible: true,
+  /* Straw Hat Constellation Fade-Away & Re-Show */
+  hatTargetAlpha: 1,
+  hatCurrentAlpha: 1,
+  showHatButtonReady: false,
 
-  /* Single-Use Pier Lantern State */
+  /* Single-Use Pier Lantern & Wish Button after Lantern Fades */
   pierLanternSent: localStorage.getItem(STORAGE_LANTERN_SENT_KEY) === "true",
   pierLanternWish: localStorage.getItem(STORAGE_LANTERN_WISH_KEY) || "",
   pierLanternHitbox: null,
+  wishButtonReady: localStorage.getItem(STORAGE_LANTERN_SENT_KEY) === "true" && Boolean(localStorage.getItem(STORAGE_LANTERN_WISH_KEY)),
 
   /* Date Simulator State */
   simBaseTimestamp: null,
@@ -1464,7 +1479,6 @@ function getMainStarScreenPos(star) {
   return { x: centerX + star.hx * halfW, y: centerY + star.hy * halfH };
 }
 
-/* Heart Constellation Coordinates for the 6 Special Tokyo Event Stars ♥ */
 function getDec19StarScreenPos(star) {
   const isMobile = canvas.width < 540;
   const centerX = isMobile ? canvas.width * 0.78 : canvas.width * 0.80;
@@ -1478,7 +1492,7 @@ function getDec19StarScreenPos(star) {
 }
 
 /* ============================================================================
-   PIER LANTERN & SINGLE-USE WISH BOX
+   PIER LANTERN & WISH BOX (SHOWS TOP WISH BUTTON ONCE LANTERN FADES)
    ============================================================================ */
 function getPierLanternCoords(promenadeY) {
   const lx = Math.round(canvas.width * 0.50);
@@ -1496,7 +1510,6 @@ function drawPierLantern(promenadeY, time) {
   ctx.save();
   ctx.translate(x, y);
 
-  /* Small wooden post holder on the railing */
   ctx.fillStyle = "#451a03";
   ctx.fillRect(-5, 6, 10, 4);
 
@@ -1520,7 +1533,6 @@ function drawPierLantern(promenadeY, time) {
     ctx.fillRect(-6, -15, 12, 2);
     ctx.fillRect(-5, 4, 10, 2);
   } else {
-    /* Dim unlit paper lantern before Barry arrives */
     ctx.fillStyle = "#334155";
     ctx.fillRect(-7, -14, 14, 18);
     ctx.fillStyle = "#475569";
@@ -1585,23 +1597,40 @@ function openLanternWishModal() {
   }, 60);
 }
 
+function openSavedWishViewerModal() {
+  state.activeStarObj = { category: "wishViewer" };
+  resetStarMediaElements();
+  modalCard.classList.remove("cyan-theme");
+  photoFrame.style.display = "none";
+  modalTitle.textContent = "🏮 Your Sky Wish";
+  modalText.textContent = "Released into the Tokyo night sky:";
+
+  customContentArea.innerHTML = `
+    <div class="wish-display-box">
+      “${escapeHtml(state.pierLanternWish)}”
+    </div>
+  `;
+
+  starModal.classList.add("open");
+}
+
 function releaseWishLantern(startX, startY, wishText = "") {
   playInteractionSFX("lantern");
   spawnPropSparks(startX, startY, "#ffd460", 16);
 
   if (wishText) {
-    showSpeechBubble(startX, startY - 12, `🏮 "${wishText}"`, "#ffd460", 4.5);
+    showSpeechBubble(startX, startY - 12, `🏮 "${wishText}"`, "#ffd460", 4.2);
   }
 
   state.wishLanterns.push({
     x: Math.max(24, Math.min(canvas.width - 24, startX)),
     y: startY,
-    vy: 20,
+    vy: 26,
     swayPhase: Math.random() * Math.PI * 2,
-    swaySpeed: 1.5,
+    swaySpeed: 1.6,
     swayAmp: 14,
     age: 0,
-    maxAge: 18
+    maxAge: 9.5
   });
 }
 
@@ -1611,15 +1640,19 @@ function updateAndDrawWishLanterns(dt, time) {
     l.age += dt;
     if (l.age >= l.maxAge || l.y < -30) {
       state.wishLanterns.splice(i, 1);
+      if (state.pierLanternSent && state.pierLanternWish && state.wishLanterns.length === 0) {
+        state.wishButtonReady = true;
+        updateHUD();
+      }
       continue;
     }
 
     l.y -= l.vy * dt;
     const progress = l.age / l.maxAge;
     const scale = Math.max(0.45, 1 - progress * 0.45);
-    const alpha = progress < 0.1
-      ? progress / 0.1
-      : (progress > 0.82 ? Math.max(0, 1 - (progress - 0.82) / 0.18) : 1);
+    const alpha = progress < 0.12
+      ? progress / 0.12
+      : Math.max(0, 1 - (progress - 0.12) / 0.88);
     const drawX = l.x + Math.sin(l.swayPhase + l.age * l.swaySpeed) * l.swayAmp;
 
     ctx.save();
@@ -1684,7 +1717,6 @@ function launchFirework(x, y) {
 }
 
 function triggerFireworkShow(durationSec = 6.0) {
-  /* Prevent spamming while a show is already running */
   if (state.fireworkShowTimer > 0) return false;
   state.fireworkShowTimer = durationSec;
   state.fireworkSpawnCooldown = 0;
@@ -1727,8 +1759,8 @@ function updateAndDrawFireworks(dt) {
 function startNewYearSkyCountdown(starObj) {
   if (state.nyeCountdown) return;
 
-  /* Automatically hide Straw Hat constellation so countdown & fireworks have a clean sky */
-  state.hatVisible = false;
+  state.hatTargetAlpha = 0;
+  state.showHatButtonReady = true;
   updateHUD();
 
   const now = getCurrentDate();
@@ -2022,7 +2054,7 @@ function drawGachaponMachine(x, groundY) {
 }
 
 function drawPokemonCenter(x, groundY, isMobile) {
-  const w = isMobile ? 114 : 148;
+  const w = isMobile ? 122 : 152;
   const h = isMobile ? 106 : 124;
   const topY = groundY - h;
 
@@ -2033,7 +2065,8 @@ function drawPokemonCenter(x, groundY, isMobile) {
   ctx.fillStyle = "#38bdf8";
   ctx.fillRect(x, topY + 34, w, 4);
 
-  const signW = isMobile ? 88 : 104;
+  /* Wide & balanced sign so "POKÉ CENTER" fits comfortably inside */
+  const signW = isMobile ? 106 : 122;
   const signX = x + Math.floor((w - signW) / 2);
   const signY = topY - 8;
   ctx.fillStyle = "#0f172a";
@@ -2042,26 +2075,29 @@ function drawPokemonCenter(x, groundY, isMobile) {
   ctx.lineWidth = 2;
   ctx.strokeRect(signX, signY, signW, 26);
 
-  const pbX = signX + 15, pbY = signY + 13;
+  const pbR = isMobile ? 6.5 : 7.5;
+  const pbX = signX + 14;
+  const pbY = signY + 13;
   ctx.fillStyle = "#ef4444";
   ctx.beginPath();
-  ctx.arc(pbX, pbY, 8, Math.PI, 0);
+  ctx.arc(pbX, pbY, pbR, Math.PI, 0);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.arc(pbX, pbY, 8, 0, Math.PI);
+  ctx.arc(pbX, pbY, pbR, 0, Math.PI);
   ctx.fill();
   ctx.fillStyle = "#0f172a";
-  ctx.fillRect(pbX - 8, pbY - 1, 16, 2);
+  ctx.fillRect(pbX - pbR, pbY - 1, pbR * 2, 2);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(pbX - 2, pbY - 2, 4, 4);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = isMobile ? "bold 10px 'Pixelify Sans'" : "bold 11px 'Pixelify Sans'";
-  ctx.textAlign = "left";
-  ctx.fillText("POKÉ CENTER", signX + 27, signY + 17);
+  ctx.font = isMobile ? "bold 9px 'Pixelify Sans'" : "bold 10.5px 'Pixelify Sans'";
+  ctx.textAlign = "center";
+  const textCenterX = pbX + pbR + (signX + signW - (pbX + pbR)) / 2;
+  ctx.fillText("POKÉ CENTER", textCenterX, signY + 16.5);
 
-  const winW = isMobile ? 26 : 38;
+  const winW = isMobile ? 28 : 38;
   ctx.fillStyle = "#bae6fd";
   ctx.fillRect(x + 10, topY + 46, winW, h - 62);
   ctx.fillRect(x + w - 10 - winW, topY + 46, winW, h - 62);
@@ -2200,7 +2236,6 @@ function drawTokyoLandscape(time, dt) {
     ctx.fillRect(px, railY, 4, 22);
   }
 
-  /* Draw Single-Use Pier Lantern on the Sumida River Railing */
   drawPierLantern(promenadeY, time);
 
   const ramenW = isMobile ? 104 : 136;
@@ -2210,7 +2245,7 @@ function drawTokyoLandscape(time, dt) {
   const vmX = ramenX + ramenW + (isMobile ? 6 : 14);
   drawVendingMachine(vmX, promenadeY);
 
-  const pkmnW = isMobile ? 114 : 148;
+  const pkmnW = isMobile ? 122 : 152;
   const pkmnX = canvas.width - pkmnW - (isMobile ? 6 : Math.round(canvas.width * 0.03));
   const gachaX = pkmnX - 32 - (isMobile ? 6 : 14);
   drawGachaponMachine(gachaX, promenadeY);
@@ -2306,9 +2341,6 @@ function updateAndDrawAirplane(dt, time) {
   }
 }
 
-/* ============================================================================
-   CENTERED TWO-LINE SPEECH BUBBLES FOR LONG TEXTS
-   ============================================================================ */
 function wrapSpeechLines(text) {
   const clean = String(text || "").trim();
   if (clean.length <= 28) return [clean];
@@ -2411,7 +2443,7 @@ function updateAndDrawPropSparks(dt) {
 }
 
 /* ============================================================================
-   CONSTELLATION LINES (STRAW HAT + 6-STAR HEART ♥)
+   CONSTELLATION LINES (FADE-AWAY STRAW HAT + 6-STAR HEART ♥)
    ============================================================================ */
 function drawConstellationLines() {
   const strawHatEdges = [
@@ -2422,8 +2454,11 @@ function drawConstellationLines() {
   ctx.save();
   state.redRibbonHitbox = null;
 
-  /* 1. Straw Hat Constellation (drawn only when state.hatVisible is true) */
-  if (state.hatVisible) {
+  const hatAlpha = state.hatCurrentAlpha;
+  if (hatAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = hatAlpha;
+
     if (state.discoveredStars.size === CONFIG.mainStars.length) {
       const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
       const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
@@ -2470,16 +2505,19 @@ function drawConstellationLines() {
       ctx.setLineDash([]);
       ctx.stroke();
 
-      state.redRibbonHitbox = {
-        x1: pLeft.x,
-        y1: pLeft.y,
-        x2: pRight.x,
-        y2: pRight.y
-      };
+      if (hatAlpha > 0.35) {
+        state.redRibbonHitbox = {
+          x1: pLeft.x,
+          y1: pLeft.y,
+          x2: pRight.x,
+          y2: pRight.y
+        };
+      }
     }
+
+    ctx.restore();
   }
 
-  /* 2. 6-Star Heart Constellation ♥ (connects revealed stars around the heart perimeter) */
   const heartEdges = [
     [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]
   ];
@@ -2502,9 +2540,11 @@ function drawConstellationLines() {
   ctx.restore();
 }
 
-function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, customTag, isDateReady, time) {
+function drawPixelStar(x, y, isDiscovered, isNextTarget, isLocked19, customTag, isDateReady, time, alpha = 1) {
+  if (alpha <= 0.01) return;
   const pulse = Math.floor(Math.sin(time * 0.005 + x) * 1.5);
   ctx.save();
+  ctx.globalAlpha = alpha;
 
   if (isNextTarget) {
     const ringSize = 13 + pulse * 2;
@@ -2578,6 +2618,13 @@ function updateAndRender(time) {
   const dt = Math.min((time - state.lastFrameTime) / 1000, 0.05);
   state.lastFrameTime = time;
 
+  /* Smoothly fade Straw Hat in/out */
+  if (state.hatCurrentAlpha < state.hatTargetAlpha) {
+    state.hatCurrentAlpha = Math.min(state.hatTargetAlpha, state.hatCurrentAlpha + dt * 1.4);
+  } else if (state.hatCurrentAlpha > state.hatTargetAlpha) {
+    state.hatCurrentAlpha = Math.max(state.hatTargetAlpha, state.hatCurrentAlpha - dt * 1.4);
+  }
+
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   state.bgStars.forEach(st => {
@@ -2592,26 +2639,24 @@ function updateAndRender(time) {
   updateAndDrawFireworks(dt);
   updateAndDrawNyeCountdown(dt);
 
-  /* Render Straw Hat Stars only if state.hatVisible is true */
-  if (state.hatVisible) {
+  if (state.hatCurrentAlpha > 0.01) {
     const nextMainStarId = state.unlockedCount;
     for (let i = 0; i < state.unlockedCount; i++) {
       const star = CONFIG.mainStars[i];
       const pos = getMainStarScreenPos(star);
       const isDiscovered = state.discoveredStars.has(star.id);
       const isNextTarget = !isDiscovered && (star.id === nextMainStarId);
-      drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, null, true, time);
+      drawPixelStar(pos.x, pos.y, isDiscovered, isNextTarget, false, null, true, time, state.hatCurrentAlpha);
     }
   }
 
-  /* Render 6-Star Heart Constellation */
   for (let i = 0; i < state.dec19UnlockedCount; i++) {
     const star = CONFIG.dec19Stars[i];
     const pos = getDec19StarScreenPos(star);
     const isVisited = state.dec19Visited.has(star.id);
     const dateReady = isEventDateUnlocked(star.type);
     const isNext19 = !isVisited && dateReady && (i === state.dec19UnlockedCount - 1);
-    drawPixelStar(pos.x, pos.y, isVisited, isNext19, true, star.label, dateReady, time);
+    drawPixelStar(pos.x, pos.y, isVisited, isNext19, true, star.label, dateReady, time, 1);
   }
 
   const { promenadeY } = drawTokyoLandscape(time, dt);
@@ -2944,7 +2989,7 @@ canvas.addEventListener("click", (e) => {
   let closestTarget = null;
   let minDist = hitRadius;
 
-  if (state.hatVisible) {
+  if (state.hatTargetAlpha > 0.5 && state.hatCurrentAlpha > 0.35) {
     for (let i = 0; i < state.unlockedCount; i++) {
       const star = CONFIG.mainStars[i];
       const pos = getMainStarScreenPos(star);
@@ -2977,8 +3022,8 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
-  /* 2. Straw Hat Red Ribbon Fireworks (Single-trigger & Auto-hides Straw Hat so stars don't overlap) */
-  if (state.hatVisible && state.redRibbonHitbox) {
+  /* 2. Straw Hat Red Ribbon Fireworks: fade away hat, launch fireworks, show SHOW HAT button */
+  if (state.redRibbonHitbox) {
     const rb = state.redRibbonHitbox;
     if (distToSegment(clickX, clickY, rb.x1, rb.y1, rb.x2, rb.y2) <= 18) {
       if (!state.dec19Unlocked) {
@@ -2986,7 +3031,8 @@ canvas.addEventListener("click", (e) => {
       } else if (state.fireworkShowTimer <= 0) {
         const started = triggerFireworkShow(5.5);
         if (started) {
-          state.hatVisible = false;
+          state.hatTargetAlpha = 0;
+          state.showHatButtonReady = true;
           updateHUD();
           showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Straw Hat Fireworks! 👒🎆", "#ffd460", 3.0);
         }
@@ -3694,13 +3740,16 @@ replayPixelBtn.onclick = () => {
 document.getElementById("closeModalBtn").onclick = closeStarModal;
 document.getElementById("okModalBtn").onclick = closeStarModal;
 
-/* Toggle Straw Hat Constellation button */
-document.getElementById("toggleHatBtn").onclick = () => {
-  state.hatVisible = !state.hatVisible;
+document.getElementById("showHatBtn").onclick = () => {
+  state.hatTargetAlpha = 1;
+  state.showHatButtonReady = false;
   updateHUD();
 };
 
-/* Date Simulator Controls */
+document.getElementById("viewWishBtn").onclick = () => {
+  openSavedWishViewerModal();
+};
+
 const timeTestToggleBtn = document.getElementById("timeTestToggleBtn");
 const timeTestDrawer = document.getElementById("timeTestDrawer");
 const simDateStatus = document.getElementById("simDateStatus");
@@ -3744,19 +3793,17 @@ function updateHUD() {
   const total = CONFIG.mainStars.length;
   document.getElementById("starCounter").textContent = `★ ${state.discoveredStars.size} / ${total}`;
 
-  const toggleHatBtn = document.getElementById("toggleHatBtn");
-  if (!state.hatVisible || state.dec19Unlocked) {
-    toggleHatBtn.style.display = "inline-block";
-    toggleHatBtn.textContent = state.hatVisible ? "👒 HIDE HAT" : "👒 SHOW HAT";
-  } else {
-    toggleHatBtn.style.display = "none";
-  }
+  const showHatBtn = document.getElementById("showHatBtn");
+  showHatBtn.style.display = state.showHatButtonReady ? "inline-block" : "none";
+
+  const viewWishBtn = document.getElementById("viewWishBtn");
+  viewWishBtn.style.display = state.wishButtonReady ? "inline-block" : "none";
 
   const banner = document.getElementById("constellationBanner");
   const hintBar = document.getElementById("hintBar");
 
   if (state.discoveredStars.size === total) {
-    banner.style.display = state.hatVisible ? "block" : "none";
+    banner.style.display = state.hatTargetAlpha > 0.5 ? "block" : "none";
     if (state.dec19Unlocked) {
       hintBar.innerHTML = state.pierLanternSent
         ? "Explore the Heart Constellation ♥<br/>or Tokyo shops ✨"
