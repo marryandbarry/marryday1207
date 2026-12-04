@@ -503,7 +503,7 @@ const CONFIG = {
 };
 
 /* ============================================================================
-   3 AŞAMALI ARKA PLAN & BEYAZ KENARLIK (HALO) TEMİZLEYİCİ
+   GÖZ & BEYAZ AYAKKABI KORUMALI ARKA PLAN VE HALO TEMİZLEYİCİ
    ============================================================================ */
 let transparentSpriteCanvas = null;
 const spriteBounds = {};
@@ -520,17 +520,144 @@ function buildTransparentSpriteCanvas(img) {
   const imgData = octx.getImageData(0, 0, w, h);
   const data = imgData.data;
 
-  const isOuterBgPixel = (idx) => {
+  const isPureBgPixel = (idx) => {
     if (data[idx + 3] === 0) return true;
     const r = data[idx];
     const g = data[idx + 1];
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return (max - min) <= 22 && min >= 180;
+    return min >= 236 && (max - min) <= 14;
   };
 
-  /* 1. AŞAMA: Dış kenarlardan flood-fill ile ana arka planı sil */
+  /* 0. AŞAMA: Göz akları ve Mel'in beyaz ayakkabıları için koruma maskesi */
+  const protectedMask = new Uint8Array(w * h);
+
+  for (const r of Object.values(CONFIG.spriteRects)) {
+    const sx = Math.round(r.rx * w);
+    const sy = Math.round(r.ry * h);
+    const sw = Math.round(r.rw * w);
+    const sh = Math.round(r.rh * h);
+
+    let charMinY = sy + sh;
+    let charMaxY = sy;
+    let charMinX = sx + sw;
+    let charMaxX = sx;
+
+    for (let py = sy; py < sy + sh; py++) {
+      for (let px = sx; px < sx + sw; px++) {
+        const idx = (py * w + px) * 4;
+        if (data[idx + 3] === 0) continue;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (lum < 215) {
+          if (py < charMinY) charMinY = py;
+          if (py > charMaxY) charMaxY = py;
+          if (px < charMinX) charMinX = px;
+          if (px > charMaxX) charMaxX = px;
+        }
+      }
+    }
+
+    if (charMaxY <= charMinY) continue;
+    const charH = charMaxY - charMinY;
+
+    /* A) Ayakkabı koruması: Bacakların hemen altındaki beyaz ayakkabı bölgesini kilitle */
+    const shoeTopRatio = r.isBench ? 0.36 : 0.15;
+    const shoeZoneTop = Math.round(charMaxY - charH * shoeTopRatio);
+    const shoeZoneBottom = Math.min(sy + sh - 1, Math.round(charMaxY + charH * 0.14));
+
+    let legMinX = charMaxX;
+    let legMaxX = charMinX;
+    let foundLeg = false;
+    for (let py = Math.round(charMaxY - charH * 0.32); py <= charMaxY; py++) {
+      for (let px = charMinX; px <= charMaxX; px++) {
+        const idx = (py * w + px) * 4;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (lum < 215) {
+          if (px < legMinX) legMinX = px;
+          if (px > legMaxX) legMaxX = px;
+          foundLeg = true;
+        }
+      }
+    }
+
+    if (foundLeg) {
+      const padX = Math.max(4, Math.round((legMaxX - legMinX) * 0.18));
+      const pLeft = Math.max(sx, legMinX - padX);
+      const pRight = Math.min(sx + sw - 1, legMaxX + padX);
+
+      for (let px = pLeft; px <= pRight; px++) {
+        let hasBodyAbove = false;
+        for (let py = Math.round(charMaxY - charH * 0.38); py <= shoeZoneTop; py++) {
+          const idx = (py * w + px) * 4;
+          const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          if (lum < 215) {
+            hasBodyAbove = true;
+            break;
+          }
+        }
+        if (!hasBodyAbove) continue;
+
+        for (let py = shoeZoneTop; py <= shoeZoneBottom; py++) {
+          const pos = py * w + px;
+          const idx = pos * 4;
+          const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          if (lum >= 185) {
+            let hasSideSupport = false;
+            for (let dx = -8; dx <= 8; dx++) {
+              const nx = px + dx;
+              if (nx < sx || nx >= sx + sw) continue;
+              const nIdx = (py * w + nx) * 4;
+              const nLum = 0.299 * data[nIdx] + 0.587 * data[nIdx + 1] + 0.114 * data[nIdx + 2];
+              if (nLum < 220) {
+                hasSideSupport = true;
+                break;
+              }
+            }
+            if (hasSideSupport) {
+              protectedMask[pos] = 1;
+            }
+          }
+        }
+      }
+    }
+
+    /* B) Göz koruması: Baş bölgesindeki (üst %48) göz akı ve parıltı piksellerini kilitle */
+    const headBottom = Math.round(charMinY + charH * 0.48);
+    for (let py = charMinY; py <= headBottom; py++) {
+      for (let px = charMinX; px <= charMaxX; px++) {
+        const pos = py * w + px;
+        const idx = pos * 4;
+        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (lum < 190) continue;
+
+        let leftOk = false, rightOk = false, topOk = false, botOk = false;
+        for (let d = 1; d <= 14; d++) {
+          if (!leftOk && px - d >= charMinX) {
+            const i = (py * w + (px - d)) * 4;
+            if ((0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) < 210) leftOk = true;
+          }
+          if (!rightOk && px + d <= charMaxX) {
+            const i = (py * w + (px + d)) * 4;
+            if ((0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) < 210) rightOk = true;
+          }
+          if (!topOk && py - d >= charMinY) {
+            const i = ((py - d) * w + px) * 4;
+            if ((0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) < 210) topOk = true;
+          }
+          if (!botOk && py + d <= headBottom + 8) {
+            const i = ((py + d) * w + px) * 4;
+            if ((0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) < 210) botOk = true;
+          }
+        }
+        if (leftOk && rightOk && topOk && botOk) {
+          protectedMask[pos] = 1;
+        }
+      }
+    }
+  }
+
+  /* 1. AŞAMA: Dış kenarlardan flood-fill ile ana arka planı sil (korunan piksellere girme) */
   const visited = new Uint8Array(w * h);
   const queue = new Int32Array(w * h);
   let head = 0;
@@ -539,8 +666,8 @@ function buildTransparentSpriteCanvas(img) {
   const pushIfBg = (x, y) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     const pos = y * w + x;
-    if (visited[pos]) return;
-    if (isOuterBgPixel(pos * 4)) {
+    if (visited[pos] || protectedMask[pos]) return;
+    if (isPureBgPixel(pos * 4)) {
       visited[pos] = 1;
       queue[tail++] = pos;
     }
@@ -566,7 +693,7 @@ function buildTransparentSpriteCanvas(img) {
     pushIfBg(x, y - 1);
   }
 
-  /* 2. AŞAMA: Bacak, kol, saç ve bank aralarında kapalı kalan beyaz boşlukları temizle */
+  /* 2. AŞAMA: Bacak, kol ve bank aralarında kapalı kalan beyaz boşlukları temizle */
   const isEnclosedWhiteGap = (idx) => {
     if (data[idx + 3] === 0) return false;
     const r = data[idx];
@@ -574,7 +701,7 @@ function buildTransparentSpriteCanvas(img) {
     const b = data[idx + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    return min >= 195 && (max - min) <= 22;
+    return min >= 230 && (max - min) <= 16;
   };
 
   for (const r of Object.values(CONFIG.spriteRects)) {
@@ -586,29 +713,42 @@ function buildTransparentSpriteCanvas(img) {
     for (let py = sy; py < sy + sh; py++) {
       for (let px = sx; px < sx + sw; px++) {
         const pos = py * w + px;
-        if (visited[pos] || !isEnclosedWhiteGap(pos * 4)) continue;
+        if (visited[pos] || protectedMask[pos] || !isEnclosedWhiteGap(pos * 4)) continue;
 
         const cluster = [pos];
         visited[pos] = 1;
         let ptr = 0;
+        let touchesProtectedOrSkin = false;
 
         while (ptr < cluster.length) {
           const cur = cluster[ptr++];
           const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
           for (const n of neighbors) {
-            if (n < 0 || n >= w * h || visited[n]) continue;
+            if (n < 0 || n >= w * h) continue;
+            if (protectedMask[n]) {
+              touchesProtectedOrSkin = true;
+              continue;
+            }
+            const nIdx = n * 4;
+            if (data[nIdx + 3] > 0 && !isEnclosedWhiteGap(nIdx)) {
+              /* Komşu piksel sıcak ten rengiyse bu alan yüz içi detaydır, dokunma */
+              if (data[nIdx] > 135 && (data[nIdx] - data[nIdx + 2]) > 24) {
+                touchesProtectedOrSkin = true;
+              }
+              continue;
+            }
+            if (visited[n]) continue;
             const nx = n % w;
             const ny = (n - nx) / w;
             if (nx < sx || nx >= sx + sw || ny < sy || ny >= sy + sh) continue;
-            if (isEnclosedWhiteGap(n * 4)) {
+            if (isEnclosedWhiteGap(nIdx)) {
               visited[n] = 1;
               cluster.push(n);
             }
           }
         }
 
-        /* 10 pikselden büyük kapalı beyaz adacıklar arka plan boşluğudur (göz parlaması 1-6 px olur) */
-        if (cluster.length >= 10) {
+        if (!touchesProtectedOrSkin && cluster.length >= 6) {
           for (const p of cluster) {
             data[p * 4 + 3] = 0;
           }
@@ -617,7 +757,7 @@ function buildTransparentSpriteCanvas(img) {
     }
   }
 
-  /* 3. AŞAMA: Kenar piksellerindeki beyaz anti-aliasing halesini (halo) tıraşla ve arındır */
+  /* 3. AŞAMA: Tek turlu dış kenar halo temizliği (korunan göz/ayakkabıya dokunmadan) */
   const hasTransparentNeighbor = (x, y) => {
     if (x > 0 && data[(y * w + (x - 1)) * 4 + 3] === 0) return true;
     if (x < w - 1 && data[(y * w + (x + 1)) * 4 + 3] === 0) return true;
@@ -626,38 +766,13 @@ function buildTransparentSpriteCanvas(img) {
     return false;
   };
 
-  for (let pass = 0; pass < 2; pass++) {
-    const toErase = [];
-    for (let y = 1; y < h - 1; y++) {
-      const row = y * w;
-      for (let x = 1; x < w - 1; x++) {
-        const pos = row + x;
-        const idx = pos * 4;
-        if (data[idx + 3] === 0) continue;
-        if (!hasTransparentNeighbor(x, y)) continue;
-
-        const r = data[idx];
-        const g = data[idx + 1];
-        const b = data[idx + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const warmDiff = r - b;
-
-        /* Sıcak ten tonlarını (r - b > 32) koruyarak açık gri/beyaz kenar piksellerini sil */
-        if (lum > 132 && warmDiff <= 32) {
-          toErase.push(idx);
-        }
-      }
-    }
-    for (const idx of toErase) {
-      data[idx + 3] = 0;
-    }
-  }
-
-  /* En dış 1 piksellik sınırdaki beyaz renk bulaşmasını (decontamination) gider */
+  const toErase = [];
   for (let y = 1; y < h - 1; y++) {
     const row = y * w;
     for (let x = 1; x < w - 1; x++) {
-      const idx = (row + x) * 4;
+      const pos = row + x;
+      if (protectedMask[pos]) continue;
+      const idx = pos * 4;
       if (data[idx + 3] === 0) continue;
       if (!hasTransparentNeighbor(x, y)) continue;
 
@@ -665,10 +780,35 @@ function buildTransparentSpriteCanvas(img) {
       const g = data[idx + 1];
       const b = data[idx + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum > 105 && (r - b) <= 35) {
-        data[idx]     = Math.max(0, Math.round((r - 255 * 0.28) / 0.72));
-        data[idx + 1] = Math.max(0, Math.round((g - 255 * 0.28) / 0.72));
-        data[idx + 2] = Math.max(0, Math.round((b - 255 * 0.28) / 0.72));
+      const warmDiff = r - b;
+
+      if (lum > 180 && warmDiff <= 24) {
+        toErase.push(idx);
+      }
+    }
+  }
+  for (const idx of toErase) {
+    data[idx + 3] = 0;
+  }
+
+  /* En dış 1 piksellik sınırdaki beyaz renk bulaşmasını (decontamination) gider */
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const pos = row + x;
+      if (protectedMask[pos]) continue;
+      const idx = pos * 4;
+      if (data[idx + 3] === 0) continue;
+      if (!hasTransparentNeighbor(x, y)) continue;
+
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (lum > 115 && (r - b) <= 30) {
+        data[idx]     = Math.max(0, Math.round((r - 255 * 0.26) / 0.74));
+        data[idx + 1] = Math.max(0, Math.round((g - 255 * 0.26) / 0.74));
+        data[idx + 2] = Math.max(0, Math.round((b - 255 * 0.26) / 0.74));
       }
     }
   }
@@ -2214,7 +2354,6 @@ function buildMediaCandidates(primarySrc, starId) {
   return list;
 }
 
-/* Yüksek çözünürlüklü (14-36 MB) telefon fotoğraflarını orijinal oranıyla optimize edip kalıcı kaydeder */
 function compressImageFileToDataUrl(file, maxSide = 1280, quality = 0.86) {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -2494,7 +2633,6 @@ function playStarMediaReveal(mediaSrc, starId) {
     const nextStep = () => tryCandidate(idx + 1);
     const kind = getExtensionKind(src);
 
-    /* Videoları (2.mp4, 9.mp4) hiç RAM'e indirmeden anında streaming ile başlat */
     if (kind === "video") {
       displayVideoUrl(src, nextStep);
       return;
