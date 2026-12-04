@@ -358,14 +358,22 @@
 <script>
 const CONFIG = {
   unlockCode: "1912",
-  spriteSheetSrc: "set-a-sprites.jpg",
+  spriteSources: [
+    "sprites.png",
+    "sprites.jfif",
+    "Gemini_Generated_Image_bubc2abubc2abubc.jfif"
+  ],
 
   spriteRects: {
-    melIdle:    { rx: 0.115, ry: 0.205, rw: 0.085, rh: 0.145 },
-    melWalkA:   { rx: 0.265, ry: 0.205, rw: 0.085, rh: 0.145 },
-    baranIdle:  { rx: 0.435, ry: 0.205, rw: 0.085, rh: 0.145 },
-    baranWalkA: { rx: 0.565, ry: 0.205, rw: 0.085, rh: 0.145 },
-    coupleBench:{ rx: 0.780, ry: 0.195, rw: 0.180, rh: 0.155 }
+    melIdle:     { rx: 0.052, ry: 0.030, rw: 0.104, rh: 0.146 },
+    melWalkA:    { rx: 0.055, ry: 0.185, rw: 0.098, rh: 0.146 },
+    melWalkB:    { rx: 0.312, ry: 0.185, rw: 0.098, rh: 0.146 },
+    baranIdle:   { rx: 0.052, ry: 0.340, rw: 0.104, rh: 0.148 },
+    baranWalkA:  { rx: 0.182, ry: 0.495, rw: 0.098, rh: 0.148 },
+    baranWalkB:  { rx: 0.312, ry: 0.495, rw: 0.098, rh: 0.148 },
+    benchGaze:   { rx: 0.042, ry: 0.652, rw: 0.258, rh: 0.158 },
+    benchHug:    { rx: 0.352, ry: 0.652, rw: 0.258, rh: 0.158 },
+    benchSmile:  { rx: 0.662, ry: 0.652, rw: 0.258, rh: 0.158 }
   },
 
   mainStars: [
@@ -428,15 +436,107 @@ const CONFIG = {
   }
 };
 
-const spriteSheet = new Image();
-let spriteSheetLoaded = false;
-spriteSheet.onload = () => { spriteSheetLoaded = true; };
-spriteSheet.onerror = () => { spriteSheetLoaded = false; };
-spriteSheet.src = CONFIG.spriteSheetSrc;
+/* Görseldeki gri-beyaz dama tahtasını otomatik temizleyip şeffaf sprite canvas'ı üretir */
+let transparentSpriteCanvas = null;
+
+function buildTransparentSpriteCanvas(img) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const off = document.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext("2d", { willReadFrequently: true });
+  octx.drawImage(img, 0, 0);
+
+  const imgData = octx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+
+  const isCheckerPixel = (idx) => {
+    const r = data[idx];
+    const g = data[idx + 1];
+    const b = data[idx + 2];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    return (max - min) <= 18 && min >= 175;
+  };
+
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+
+  const pushIfBg = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const pos = y * w + x;
+    if (visited[pos]) return;
+    if (isCheckerPixel(pos * 4)) {
+      visited[pos] = 1;
+      queue[tail++] = pos;
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    pushIfBg(x, 0);
+    pushIfBg(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    pushIfBg(0, y);
+    pushIfBg(w - 1, y);
+  }
+
+  while (head < tail) {
+    const pos = queue[head++];
+    data[pos * 4 + 3] = 0;
+    const x = pos % w;
+    const y = (pos - x) / w;
+    pushIfBg(x + 1, y);
+    pushIfBg(x - 1, y);
+    pushIfBg(x, y + 1);
+    pushIfBg(x, y - 1);
+  }
+
+  /* Bankın bacakları arasında kalan kapalı arka plan ceplerini de temizle */
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const pos = y * w + x;
+      if (visited[pos] || !isCheckerPixel(pos * 4)) continue;
+      let cluster = [pos];
+      visited[pos] = 1;
+      let ptr = 0;
+      while (ptr < cluster.length) {
+        const cur = cluster[ptr++];
+        const cx = cur % w;
+        const cy = (cur - cx) / w;
+        const neighbors = [cur + 1, cur - 1, cur + w, cur - w];
+        for (const n of neighbors) {
+          if (n >= 0 && n < w * h && !visited[n] && isCheckerPixel(n * 4)) {
+            visited[n] = 1;
+            cluster.push(n);
+          }
+        }
+      }
+      if (cluster.length >= 28) {
+        for (const p of cluster) data[p * 4 + 3] = 0;
+      }
+    }
+  }
+
+  octx.putImageData(imgData, 0, 0);
+  transparentSpriteCanvas = off;
+}
+
+(function loadSpriteSheetWithFallback(index = 0) {
+  if (index >= CONFIG.spriteSources.length) return;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => buildTransparentSpriteCanvas(img);
+  img.onerror = () => loadSpriteSheetWithFallback(index + 1);
+  img.src = CONFIG.spriteSources[index];
+})();
 
 function drawSheetFrame(rectKey, centerX, bottomY, targetH, flipX = false) {
   const r = CONFIG.spriteRects[rectKey];
-  if (!spriteSheetLoaded || !spriteSheet.naturalWidth || !r) {
+  if (!transparentSpriteCanvas || !r) {
     const w = targetH * 0.55;
     ctx.save();
     ctx.fillStyle = rectKey.startsWith("mel") ? "#df2e38" : "#4f5a3e";
@@ -445,19 +545,22 @@ function drawSheetFrame(rectKey, centerX, bottomY, targetH, flipX = false) {
     return;
   }
 
-  const sx = Math.round(r.rx * spriteSheet.naturalWidth);
-  const sy = Math.round(r.ry * spriteSheet.naturalHeight);
-  const sw = Math.round(r.rw * spriteSheet.naturalWidth);
-  const sh = Math.round(r.rh * spriteSheet.naturalHeight);
+  const sw0 = transparentSpriteCanvas.width;
+  const sh0 = transparentSpriteCanvas.height;
+  const sx = Math.round(r.rx * sw0);
+  const sy = Math.round(r.ry * sh0);
+  const sw = Math.round(r.rw * sw0);
+  const sh = Math.round(r.rh * sh0);
 
   const aspect = sw / Math.max(1, sh);
   const targetW = targetH * aspect;
 
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.translate(Math.round(centerX), Math.round(bottomY));
   if (flipX) ctx.scale(-1, 1);
   ctx.drawImage(
-    spriteSheet,
+    transparentSpriteCanvas,
     sx, sy, sw, sh,
     Math.round(-targetW / 2), Math.round(-targetH),
     Math.round(targetW), Math.round(targetH)
@@ -467,23 +570,28 @@ function drawSheetFrame(rectKey, centerX, bottomY, targetH, flipX = false) {
 
 function drawCoupleBenchFromSheet(melX, baranX, groundY, targetH, mode, time) {
   const midX = (melX + baranX) / 2;
-  const r = CONFIG.spriteRects.coupleBench;
-  const aspect = spriteSheetLoaded && spriteSheet.naturalWidth
-    ? (r.rw * spriteSheet.naturalWidth) / Math.max(1, r.rh * spriteSheet.naturalHeight)
-    : 1.16;
+  const rectKey = mode === "hug" ? "benchHug" : (mode === "smile" ? "benchSmile" : "benchGaze");
+  const r = CONFIG.spriteRects[rectKey];
 
-  const benchH = targetH * 1.05;
+  const aspect = transparentSpriteCanvas
+    ? (r.rw * transparentSpriteCanvas.width) / Math.max(1, r.rh * transparentSpriteCanvas.height)
+    : 1.63;
+
+  const benchH = targetH * 1.08;
   const benchW = benchH * aspect;
 
   ctx.save();
-  if (spriteSheetLoaded && spriteSheet.naturalWidth) {
-    const sx = Math.round(r.rx * spriteSheet.naturalWidth);
-    const sy = Math.round(r.ry * spriteSheet.naturalHeight);
-    const sw = Math.round(r.rw * spriteSheet.naturalWidth);
-    const sh = Math.round(r.rh * spriteSheet.naturalHeight);
+  ctx.imageSmoothingEnabled = false;
+  if (transparentSpriteCanvas) {
+    const sw0 = transparentSpriteCanvas.width;
+    const sh0 = transparentSpriteCanvas.height;
+    const sx = Math.round(r.rx * sw0);
+    const sy = Math.round(r.ry * sh0);
+    const sw = Math.round(r.rw * sw0);
+    const sh = Math.round(r.rh * sh0);
 
     ctx.drawImage(
-      spriteSheet,
+      transparentSpriteCanvas,
       sx, sy, sw, sh,
       Math.round(midX - benchW / 2),
       Math.round(groundY - benchH),
@@ -497,11 +605,11 @@ function drawCoupleBenchFromSheet(melX, baranX, groundY, targetH, mode, time) {
 
   const bob = Math.sin(time * 0.005) * 4;
   ctx.textAlign = "center";
-  if (mode === "kiss") {
+  if (mode === "hug") {
     ctx.font = "bold 18px 'Pixelify Sans'";
     ctx.fillStyle = "#ff3366";
     ctx.fillText("♥ ♥", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
-  } else if (mode === "hug") {
+  } else if (mode === "smile") {
     ctx.font = "16px 'Pixelify Sans'";
     ctx.fillStyle = "#ff5d8f";
     ctx.fillText("♥", Math.round(midX), Math.round(groundY - benchH - 6 + bob));
@@ -590,7 +698,7 @@ const savedDec19Unlocked = localStorage.getItem(STORAGE_DEC19_KEY) === "true";
 const savedDec19Count = parseInt(localStorage.getItem(STORAGE_DEC19_COUNT_KEY) || "1", 10);
 const savedDec19Visited = JSON.parse(localStorage.getItem(STORAGE_DEC19_VISITED_KEY) || "[]");
 
-const COUPLE_BENCH_MODES = ["gaze", "hug", "kiss"];
+const COUPLE_BENCH_MODES = ["gaze", "hug", "smile"];
 
 const state = {
   discoveredStars: new Set(discoveredArr),
@@ -1017,7 +1125,6 @@ function drawTokyoLandscape(time, dt) {
   return { promenadeY, horizonY };
 }
 
-// Uçak artık denize düşmüyor; gökyüzünden şehrin üzerine süzülüp yaklaşıyor
 function triggerAirplaneLanding() {
   const horizonY = canvas.height * 0.62;
   playInteractionSFX("airplane");
@@ -1364,24 +1471,25 @@ function updateAndRender(time) {
     const baranDrawX = state.baran.x * canvas.width;
     drawCoupleBenchFromSheet(melDrawX, baranDrawX, promenadeY + 6, charH * 0.92, state.coupleBenchMode, time);
   } else {
-    const melStep = state.mel.walking && Math.floor(state.mel.walkTimer * 8) % 2 === 0;
-    const melBob = state.mel.walking && melStep ? -3 : 0;
+    const melStepFrame = Math.floor(state.mel.walkTimer * 8) % 2 === 0 ? "melWalkA" : "melWalkB";
+    const melBob = state.mel.walking && melStepFrame === "melWalkA" ? -2 : 0;
+    /* Mel'in yürüme kareleri görselde sola dönük olduğu için sağa yürürken aynalıyoruz */
     drawSheetFrame(
-      melStep ? "melWalkA" : "melIdle",
+      state.mel.walking ? melStepFrame : "melIdle",
       melDrawX,
       melDrawY + melBob,
       charH,
-      state.mel.facing === -1
+      state.mel.walking ? (state.mel.facing === 1) : (state.mel.facing === -1)
     );
 
     if (state.baran.active) {
-      const baranStep = state.baran.walking && Math.floor(state.baran.walkTimer * 8) % 2 === 0;
-      const baranBob = state.baran.walking && baranStep ? -3 : 0;
+      const baranStepFrame = Math.floor(state.baran.walkTimer * 8) % 2 === 0 ? "baranWalkA" : "baranWalkB";
+      const baranBob = state.baran.walking && baranStepFrame === "baranWalkA" ? -2 : 0;
       const baranDrawX = state.baran.x * canvas.width;
       const baranDrawY = promenadeY + 6 + breathBob;
 
       drawSheetFrame(
-        baranStep ? "baranWalkA" : "baranIdle",
+        state.baran.walking ? baranStepFrame : "baranIdle",
         baranDrawX,
         baranDrawY + baranBob,
         charH,
@@ -1545,9 +1653,7 @@ reunionPhotoInput.addEventListener("change", (e) => {
     state.reunionPhotoDataUrl = String(reader.result || "");
     try {
       localStorage.setItem(STORAGE_REUNION_PHOTO_KEY, state.reunionPhotoDataUrl);
-    } catch (_) {
-      alert("Fotoğraf boyutu tarayıcı hafızası için biraz büyük oldu, yine de bu oturumda görünecek.");
-    }
+    } catch (_) {}
     if (state.activeStarObj && state.activeStarObj.type === "polaroid") {
       renderUnlockedDec19Content(state.activeStarObj);
     }
@@ -1570,7 +1676,6 @@ function openStarModal(star) {
 
     state.discoveredStars.add(star.id);
     localStorage.setItem(STORAGE_STARS_KEY, JSON.stringify([...state.discoveredStars]));
-
     if (star.id === state.unlockedCount && state.unlockedCount < CONFIG.mainStars.length) {
       state.unlockedCount++;
     }
@@ -1615,6 +1720,7 @@ function openStarModal(star) {
         state.dec19UnlockedCount++;
         localStorage.setItem(STORAGE_DEC19_COUNT_KEY, String(state.dec19UnlockedCount));
       }
+
       renderUnlockedDec19Content(star);
     }
   }
