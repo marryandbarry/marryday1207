@@ -194,7 +194,7 @@
     .photo-frame {
       width: 100%;
       aspect-ratio: 4 / 3;
-      background: #070b1a;
+      background: #050814;
       border: 2px solid rgba(255, 255, 255, 0.25);
       margin-bottom: 14px;
       overflow: hidden;
@@ -418,17 +418,17 @@ const CONFIG = {
   },
 
   mainStars: [
-    { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.jpg", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
-    { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "2.jpg", text: "Buraya 2. anı notu gelecek." },
-    { id: 3,  hx:  0.00, hy:  0.38, title: "3. Yıldız — Ufuk Çizgisi", photo: "3.jpg", text: "Buraya 3. anı notu gelecek." },
-    { id: 4,  hx:  0.52, hy:  0.32, title: "4. Yıldız — Gülüşün", photo: "4.jpg", text: "Buraya 4. anı notu gelecek." },
-    { id: 5,  hx:  1.00, hy:  0.14, title: "5. Yıldız — Doğu Rüzgarı", photo: "5.jpg", text: "Buraya 5. anı notu gelecek." },
-    { id: 6,  hx: -0.54, hy: -0.05, title: "6. Yıldız — Kırmızı Şerit", photo: "6.jpg", text: "Buraya 6. anı notu gelecek." },
-    { id: 7,  hx: -0.44, hy: -0.44, title: "7. Yıldız — Bulutlara Doğru", photo: "7.jpg", text: "Buraya 7. anı notu gelecek." },
-    { id: 8,  hx: -0.18, hy: -0.76, title: "8. Yıldız — Zirveye Yakın", photo: "8.jpg", text: "Buraya 8. anı notu gelecek." },
-    { id: 9,  hx:  0.18, hy: -0.76, title: "9. Yıldız — Kutup Yıldızım", photo: "9.jpg", text: "Buraya 9. anı notu gelecek." },
-    { id: 10, hx:  0.44, hy: -0.44, title: "10. Yıldız — Tokyo Geceleri", photo: "10.jpg", text: "Buraya 10. anı notu gelecek." },
-    { id: 11, hx:  0.54, hy: -0.05, title: "11. Yıldız — Tokyo Rotası", photo: "11.jpg", text: "Hasır şapka tamamlandı! 19 Aralık'ta Tokyo'da görüşmek üzere..." }
+    { id: 1,  hx: -1.00, hy:  0.14, title: "1. Yıldız — Siperliğin Ucu", photo: "1.png", text: "Buraya 1. fotoğrafın hikayesini ve notunu yazacaksın." },
+    { id: 2,  hx: -0.52, hy:  0.32, title: "2. Yıldız — İlk Adımlar", photo: "2.gif", text: "Buraya 2. anı notu gelecek." },
+    { id: 3,  hx:  0.00, hy:  0.38, title: "3. Yıldız — Ufuk Çizgisi", photo: "3.jpeg", text: "Buraya 3. anı notu gelecek." },
+    { id: 4,  hx:  0.52, hy:  0.32, title: "4. Yıldız — Gülüşün", photo: "4.jpeg", text: "Buraya 4. anı notu gelecek." },
+    { id: 5,  hx:  1.00, hy:  0.14, title: "5. Yıldız — Doğu Rüzgarı", photo: "5.jpeg", text: "Buraya 5. anı notu gelecek." },
+    { id: 6,  hx: -0.54, hy: -0.05, title: "6. Yıldız — Kırmızı Şerit", photo: "6.jpeg", text: "Buraya 6. anı notu gelecek." },
+    { id: 7,  hx: -0.44, hy: -0.44, title: "7. Yıldız — Bulutlara Doğru", photo: "7.jpeg", text: "Buraya 7. anı notu gelecek." },
+    { id: 8,  hx: -0.18, hy: -0.76, title: "8. Yıldız — Zirveye Yakın", photo: "8.jpeg", text: "Buraya 8. anı notu gelecek." },
+    { id: 9,  hx:  0.18, hy: -0.76, title: "9. Yıldız — Kutup Yıldızım", photo: "9.mp4", text: "Buraya 9. anı notu gelecek." },
+    { id: 10, hx:  0.44, hy: -0.44, title: "10. Yıldız — Tokyo Geceleri", photo: "10.jpeg", text: "Buraya 10. anı notu gelecek." },
+    { id: 11, hx:  0.54, hy: -0.05, title: "11. Yıldız — Tokyo Rotası", photo: "11.jpeg", text: "Hasır şapka tamamlandı! 19 Aralık'ta Tokyo'da görüşmek üzere..." }
   ],
 
   dec19Stars: [
@@ -519,7 +519,6 @@ function buildTransparentSpriteCanvas(img) {
     }
   };
 
-  /* 1. Aşama: Dış çerçeveden başlayan ana arka plan temizliği */
   for (let x = 0; x < w; x++) {
     pushIfBg(x, 0);
     pushIfBg(x, h - 1);
@@ -540,7 +539,6 @@ function buildTransparentSpriteCanvas(img) {
     pushIfBg(x, y - 1);
   }
 
-  /* 2. Aşama: Bank karelerindeki tahta aralıkları ve bank altındaki beyaz boşlukları temizle */
   const isPureWhiteGap = (idx) => {
     if (data[idx + 3] === 0) return false;
     const r = data[idx];
@@ -597,7 +595,6 @@ function buildTransparentSpriteCanvas(img) {
   octx.putImageData(imgData, 0, 0);
   transparentSpriteCanvas = off;
 
-  /* 3. Aşama: Her sprite karesi için gerçek opak piksel sınırlarını (yatay & dikey merkez) ölç */
   for (const [key, r] of Object.entries(CONFIG.spriteRects)) {
     const sx = Math.round(r.rx * w);
     const sy = Math.round(r.ry * h);
@@ -646,7 +643,6 @@ function buildTransparentSpriteCanvas(img) {
 (function loadSpriteSheetWithFallback(index = 0) {
   if (index >= CONFIG.spriteSources.length) return;
   const img = new Image();
-  img.crossOrigin = "anonymous";
   img.onload = () => buildTransparentSpriteCanvas(img);
   img.onerror = () => loadSpriteSheetWithFallback(index + 1);
   img.src = CONFIG.spriteSources[index];
@@ -679,7 +675,6 @@ function drawSheetFrame(rectKey, centerX, groundY, targetH) {
   const targetW = Math.round(targetH * aspect);
   const drawH = Math.round(targetH);
 
-  /* Karakteri dikdörtgen boşluklarına göre değil, gerçek piksel merkezine hizala */
   const centerOffsetPx = bounds.contentCenterRatio * targetW;
   const bottomPadPx = (1 - bounds.contentBottomRatio) * drawH;
   const drawY = Math.round(groundY - drawH + bottomPadPx);
@@ -1681,7 +1676,7 @@ function updateAndRender(time) {
     }
   }
 
-  /* Baran takip: Mel ile birebir aynı yürüme hızı (walkSpeed) */
+  /* Baran takip: Mel ile birebir aynı yürüme hızı */
   if (state.baran.active) {
     const spacing = canvas.width < 500 ? 0.088 : 0.056;
     const prevBaranX = state.baran.x;
@@ -1721,7 +1716,6 @@ function updateAndRender(time) {
   updateAndDrawStardust(promenadeY);
   updateAndDrawPropSparks(dt);
 
-  /* Baran Mel'den biraz daha uzun olacak şekilde ayrı yükseklik ölçekleri */
   const melH = canvas.width < 500 ? 76 : 90;
   const baranH = Math.round(melH * 1.11);
   const coupleStandH = Math.round(melH * 1.09);
@@ -1788,7 +1782,6 @@ function updateAndRender(time) {
     }
   }
 
-  /* Sürekli yukarı doğru fade-out olan yeni kalp / yıldız üretimi */
   if (emoteOrigin) {
     state.emoteSpawnTimer += dt;
     if (state.emoteSpawnTimer >= 0.55) {
@@ -1960,7 +1953,7 @@ canvas.addEventListener("click", (e) => {
 });
 
 /* ============================================================================
-   MODAL, FOTOĞRAF / GIF / MP4 VİDEO OYNATICI & POLAROID YÜKLEME
+   MODAL, FOTOĞRAF / GIF / MP4 VİDEO OYNATICI & OTOMATİK UZANTI ÇÖZÜCÜ
    ============================================================================ */
 const starModal = document.getElementById("starModal");
 const modalCard = document.getElementById("modalCard");
@@ -2002,46 +1995,24 @@ function getMediaKind(src) {
   return "image";
 }
 
-function showVideoInFrame(src, runId, onFail) {
-  if (runId !== state.revealRunId) return;
-  revealCanvasEl.style.display = "none";
-  revealGifEl.style.display = "none";
-  revealVideoEl.style.display = "block";
-  replayPixelBtn.style.display = "inline-block";
-
-  revealVideoEl.onerror = () => {
-    if (runId !== state.revealRunId) return;
-    revealVideoEl.style.display = "none";
-    revealCanvasEl.style.display = "block";
-    if (onFail) onFail();
+function buildMediaCandidates(primarySrc, starId) {
+  const list = [];
+  const add = (val) => {
+    if (val && !list.includes(val)) list.push(val);
   };
 
-  revealVideoEl.src = src;
-  revealVideoEl.muted = false;
-  revealVideoEl.play().catch(() => {
-    revealVideoEl.muted = true;
-    revealVideoEl.play().catch(() => {});
-  });
-}
+  add(primarySrc);
 
-function showGifInFrame(src, runId, onFail) {
-  if (runId !== state.revealRunId) return;
-  revealCanvasEl.style.display = "none";
-  revealVideoEl.style.display = "none";
-  revealGifEl.style.display = "block";
-  replayPixelBtn.style.display = "inline-block";
+  const baseFromSrc = primarySrc ? primarySrc.replace(/\.[^/.]+$/, "") : "";
+  const bases = [baseFromSrc, String(starId)].filter(Boolean);
+  const exts = ["png", "jpeg", "jpg", "gif", "mp4", "webp", "webm", "PNG", "JPEG", "JPG", "GIF", "MP4"];
 
-  revealGifEl.onerror = () => {
-    if (runId !== state.revealRunId) return;
-    revealGifEl.style.display = "none";
-    revealCanvasEl.style.display = "block";
-    if (onFail) onFail();
-  };
-
-  revealGifEl.classList.remove("pixel-enter");
-  void revealGifEl.offsetWidth;
-  revealGifEl.classList.add("pixel-enter");
-  revealGifEl.src = src;
+  for (const base of bases) {
+    for (const ext of exts) {
+      add(`${base}.${ext}`);
+    }
+  }
+  return list;
 }
 
 reunionPhotoInput.addEventListener("change", (e) => {
@@ -2199,6 +2170,7 @@ function playStarMediaReveal(mediaSrc, starId) {
   const runId = ++state.revealRunId;
   const rCtx = revealCanvasEl.getContext("2d");
   const w = revealCanvasEl.width, h = revealCanvasEl.height;
+  const candidates = buildMediaCandidates(mediaSrc, starId);
 
   const showPlaceholder = () => {
     if (runId !== state.revealRunId) return;
@@ -2209,75 +2181,113 @@ function playStarMediaReveal(mediaSrc, starId) {
     drawPlaceholderCard(rCtx, w, h, starId);
   };
 
-  if (!mediaSrc) {
-    showPlaceholder();
-    return;
-  }
-
-  const kind = getMediaKind(mediaSrc);
-
-  if (kind === "video") {
-    showVideoInFrame(mediaSrc, runId, showPlaceholder);
-    return;
-  }
-
-  if (kind === "gif") {
-    showGifInFrame(mediaSrc, runId, showPlaceholder);
-    return;
-  }
-
-  const sourceCanvas = document.createElement("canvas");
-  sourceCanvas.width = w;
-  sourceCanvas.height = h;
-  const sCtx = sourceCanvas.getContext("2d");
-
-  const runSteps = () => {
-    const steps = [12, 20, 36, 64, 120, w];
-    let idx = 0;
-
-    function nextStep() {
-      if (runId !== state.revealRunId) return;
-      const cols = steps[idx];
-      const rows = Math.round(cols * (h / w));
-      const temp = document.createElement("canvas");
-      temp.width = cols;
-      temp.height = rows;
-      const tCtx = temp.getContext("2d");
-      tCtx.drawImage(sourceCanvas, 0, 0, cols, rows);
-
-      rCtx.imageSmoothingEnabled = (cols === w);
-      rCtx.clearRect(0, 0, w, h);
-      rCtx.drawImage(temp, 0, 0, cols, rows, 0, 0, w, h);
-
-      idx++;
-      if (idx < steps.length) setTimeout(nextStep, 260);
-    }
-    nextStep();
-  };
-
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
+  function tryCandidate(idx) {
     if (runId !== state.revealRunId) return;
-    revealVideoEl.style.display = "none";
-    revealGifEl.style.display = "none";
-    revealCanvasEl.style.display = "block";
-    replayPixelBtn.style.display = "inline-block";
-    sCtx.drawImage(img, 0, 0, w, h);
-    runSteps();
-  };
-  img.onerror = () => {
-    if (runId !== state.revealRunId) return;
-    const baseName = mediaSrc.replace(/\.[^/.]+$/, "");
-    if (baseName && baseName !== mediaSrc) {
-      showVideoInFrame(`${baseName}.mp4`, runId, () => {
-        showGifInFrame(`${baseName}.gif`, runId, showPlaceholder);
-      });
-    } else {
+    if (idx >= candidates.length) {
       showPlaceholder();
+      return;
     }
-  };
-  img.src = mediaSrc;
+
+    const src = candidates[idx];
+    const kind = getMediaKind(src);
+
+    if (kind === "video") {
+      revealVideoEl.onloadeddata = () => {
+        if (runId !== state.revealRunId) return;
+        revealCanvasEl.style.display = "none";
+        revealGifEl.style.display = "none";
+        revealVideoEl.style.display = "block";
+        replayPixelBtn.style.display = "inline-block";
+        revealVideoEl.muted = false;
+        revealVideoEl.play().catch(() => {
+          revealVideoEl.muted = true;
+          revealVideoEl.play().catch(() => {});
+        });
+      };
+      revealVideoEl.onerror = () => {
+        if (runId !== state.revealRunId) return;
+        tryCandidate(idx + 1);
+      };
+      revealVideoEl.src = src;
+      revealVideoEl.load();
+      return;
+    }
+
+    if (kind === "gif") {
+      const probe = new Image();
+      probe.onload = () => {
+        if (runId !== state.revealRunId) return;
+        revealCanvasEl.style.display = "none";
+        revealVideoEl.style.display = "none";
+        revealGifEl.style.display = "block";
+        replayPixelBtn.style.display = "inline-block";
+
+        revealGifEl.classList.remove("pixel-enter");
+        void revealGifEl.offsetWidth;
+        revealGifEl.classList.add("pixel-enter");
+        revealGifEl.src = src;
+      };
+      probe.onerror = () => {
+        if (runId !== state.revealRunId) return;
+        tryCandidate(idx + 1);
+      };
+      probe.src = src;
+      return;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      if (runId !== state.revealRunId) return;
+      revealVideoEl.style.display = "none";
+      revealGifEl.style.display = "none";
+      revealCanvasEl.style.display = "block";
+      replayPixelBtn.style.display = "inline-block";
+
+      const sourceCanvas = document.createElement("canvas");
+      sourceCanvas.width = w;
+      sourceCanvas.height = h;
+      const sCtx = sourceCanvas.getContext("2d");
+      sCtx.fillStyle = "#050814";
+      sCtx.fillRect(0, 0, w, h);
+
+      /* Fotoğrafın en-boy oranını bozmadan çerçeve içine yerleştir */
+      const scale = Math.min(w / Math.max(1, img.naturalWidth), h / Math.max(1, img.naturalHeight));
+      const dw = Math.round(img.naturalWidth * scale);
+      const dh = Math.round(img.naturalHeight * scale);
+      const dx = Math.round((w - dw) / 2);
+      const dy = Math.round((h - dh) / 2);
+      sCtx.drawImage(img, dx, dy, dw, dh);
+
+      const steps = [12, 20, 36, 64, 120, w];
+      let stepIdx = 0;
+
+      function nextStep() {
+        if (runId !== state.revealRunId) return;
+        const cols = steps[stepIdx];
+        const rows = Math.round(cols * (h / w));
+        const temp = document.createElement("canvas");
+        temp.width = cols;
+        temp.height = rows;
+        const tCtx = temp.getContext("2d");
+        tCtx.drawImage(sourceCanvas, 0, 0, cols, rows);
+
+        rCtx.imageSmoothingEnabled = (cols === w);
+        rCtx.clearRect(0, 0, w, h);
+        rCtx.drawImage(temp, 0, 0, cols, rows, 0, 0, w, h);
+
+        stepIdx++;
+        if (stepIdx < steps.length) setTimeout(nextStep, 260);
+      }
+      nextStep();
+    };
+    img.onerror = () => {
+      if (runId !== state.revealRunId) return;
+      tryCandidate(idx + 1);
+    };
+    img.src = src;
+  }
+
+  tryCandidate(0);
 }
 
 function drawPlaceholderCard(targetCtx, w, h, starId) {
@@ -2297,7 +2307,7 @@ function drawPlaceholderCard(targetCtx, w, h, starId) {
   targetCtx.fillText(`★ YILDIZ #${starId} ★`, w / 2, h / 2 - 16);
   targetCtx.fillStyle = "#dbe6ff";
   targetCtx.font = "13px monospace";
-  targetCtx.fillText("Fotoğraf (.jpg/.png), GIF veya MP4", w / 2, h / 2 + 14);
+  targetCtx.fillText("Fotoğraf, GIF veya MP4", w / 2, h / 2 + 14);
   targetCtx.fillText("eklendiğinde burada oynatılacak", w / 2, h / 2 + 34);
 }
 
@@ -2308,6 +2318,7 @@ replayPixelBtn.onclick = () => {
     revealVideoEl.play().catch(() => {});
   } else if (revealGifEl.style.display !== "none") {
     const currentSrc = revealGifEl.src;
+    revealGifEl.src = "";
     revealGifEl.classList.remove("pixel-enter");
     void revealGifEl.offsetWidth;
     revealGifEl.classList.add("pixel-enter");
