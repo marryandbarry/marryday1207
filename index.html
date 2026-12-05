@@ -47,14 +47,15 @@
 
     .hud {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: 10px;
+      left: 10px;
+      right: 10px;
       z-index: 10;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
+      flex-wrap: nowrap;
       pointer-events: none;
     }
 
@@ -63,7 +64,8 @@
       gap: 6px;
       align-items: center;
       pointer-events: auto;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
 
     .badge, .btn {
@@ -75,6 +77,7 @@
       font-family: 'Pixelify Sans', monospace;
       font-weight: 600;
       letter-spacing: 0.3px;
+      white-space: nowrap;
       box-shadow: 0 3px 0 rgba(0, 0, 0, 0.6);
       transition: transform 0.12s ease, background 0.2s ease;
     }
@@ -119,45 +122,30 @@
       box-shadow: 0 0 10px #6be8ff;
     }
 
-    .test-drawer {
-      position: fixed;
-      top: 52px;
-      right: 12px;
-      z-index: 25;
-      background: rgba(10, 14, 34, 0.97);
-      border: 2px solid var(--cyan);
-      padding: 12px;
-      width: 255px;
-      display: none;
-      flex-direction: column;
-      gap: 7px;
-      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.75);
-    }
+    @media (max-width: 480px) {
+      .hud {
+        top: 8px;
+        left: 6px;
+        right: 6px;
+        gap: 4px;
+      }
 
-    .test-drawer.open {
-      display: flex;
-    }
+      .hud-group {
+        gap: 4px;
+      }
 
-    .test-drawer-title {
-      font-size: 13px;
-      color: var(--cyan);
-      border-bottom: 1px solid rgba(107, 232, 255, 0.25);
-      padding-bottom: 5px;
-      margin-bottom: 2px;
-    }
+      .hud .badge,
+      .hud .btn {
+        padding: 5px 8px;
+        font-size: 11.5px;
+        letter-spacing: 0;
+      }
 
-    .test-drawer .btn {
-      width: 100%;
-      text-align: left;
-      font-size: 12px;
-      padding: 6px 9px;
-      border-color: rgba(107, 232, 255, 0.55);
-    }
-
-    .test-drawer .btn.active-date {
-      background: rgba(107, 232, 255, 0.22);
-      border-color: var(--cyan);
-      color: #fff;
+      .sync-dot {
+        width: 6px;
+        height: 6px;
+        margin-left: 4px;
+      }
     }
 
     .hint-bar {
@@ -180,19 +168,28 @@
 
     .constellation-banner {
       position: fixed;
-      top: 54px;
+      top: 48px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 15;
       background: rgba(20, 26, 58, 0.95);
       border: 2px solid var(--gold);
       color: var(--gold);
-      padding: 6px 14px;
-      font-size: 12px;
+      padding: 5px 12px;
+      font-size: 11.5px;
       display: none;
       text-align: center;
+      white-space: nowrap;
       box-shadow: 0 4px 0 rgba(0, 0, 0, 0.6);
-      max-width: 92vw;
+      max-width: 94vw;
+    }
+
+    @media (max-width: 480px) {
+      .constellation-banner {
+        top: 42px;
+        font-size: 11px;
+        padding: 4px 10px;
+      }
     }
 
     .modal-backdrop {
@@ -544,21 +541,6 @@
       <button class="btn" id="showHatBtn" style="display:none;" title="Show Straw Hat Constellation">👒 SHOW HAT</button>
       <button class="btn cyan-btn" id="viewWishBtn" style="display:none;" title="Read Your Sent Wish">🏮 WISH</button>
     </div>
-    <div class="hud-group">
-      <button class="btn cyan-btn" id="timeTestToggleBtn" title="Date Simulator for Testing">📅</button>
-      <button class="btn" id="resetTestBtn" title="Reset progress">↺</button>
-    </div>
-  </div>
-
-  <!-- DATE SIMULATOR DRAWER FOR TESTING -->
-  <div class="test-drawer" id="timeTestDrawer">
-    <div class="test-drawer-title">⏱️ Date Simulator (Test Mode)</div>
-    <div style="font-size:11px; color:#94a3b8;" id="simDateStatus">Active: Real Device Date</div>
-    <button class="btn active-date" data-sim="live">🌐 Live (Real Date)</button>
-    <button class="btn" data-sim="2026-12-19T14:00:00">✈️ Dec 19, 2026 (Reunion)</button>
-    <button class="btn" data-sim="2026-12-25T15:00:00">🎄 Dec 25, 2026 (Christmas)</button>
-    <button class="btn" data-sim="2026-12-29T13:00:00">🪚 Dec 29, 2026 (Comiket)</button>
-    <button class="btn" data-sim="2026-12-31T23:59:50">🎆 Dec 31, 23:59:50 (NYE)</button>
   </div>
 
   <div class="constellation-banner" id="constellationBanner">
@@ -620,6 +602,7 @@ const FIREBASE_CONFIG = {
 const CLOUD_ROOM_ID = "marry_tokyo_2026";
 const POLAROID_SLOT_KEYS = ["dec2", "dec4", "dec5", "dec6"];
 const SESSION_ID = "sess_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now();
+const isResetRequested = new URLSearchParams(window.location.search).has("reset");
 
 const CONFIG = {
   unlockCode: "1912",
@@ -1390,6 +1373,25 @@ const STORAGE_EVENT_MEDIA_KEY = "mel_event_media_v1";
 const STORAGE_LANTERN_SENT_KEY = "mel_lantern_sent_v1";
 const STORAGE_LANTERN_WISH_KEY = "mel_lantern_wish_v1";
 
+function clearAllLocalStorage() {
+  try {
+    localStorage.removeItem(STORAGE_STARS_KEY);
+    localStorage.removeItem(STORAGE_DEC19_KEY);
+    localStorage.removeItem(STORAGE_DEC19_COUNT_KEY);
+    localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
+    localStorage.removeItem(STORAGE_COUPONS_KEY);
+    localStorage.removeItem(STORAGE_EVENT_MEDIA_KEY);
+    localStorage.removeItem(STORAGE_LANTERN_SENT_KEY);
+    localStorage.removeItem(STORAGE_LANTERN_WISH_KEY);
+    localStorage.removeItem("mel_dec19_reunion_photo_v1");
+    localStorage.removeItem("mel_dec19_reunion_note_v1");
+  } catch (_) {}
+}
+
+if (isResetRequested) {
+  clearAllLocalStorage();
+}
+
 function computeContiguousUnlockedCount(discoveredSet) {
   let contiguous = 0;
   while (contiguous < CONFIG.mainStars.length && discoveredSet.has(contiguous + 1)) {
@@ -1436,10 +1438,6 @@ const state = {
   pierLanternWish: localStorage.getItem(STORAGE_LANTERN_WISH_KEY) || "",
   pierLanternHitbox: null,
   wishButtonReady: localStorage.getItem(STORAGE_LANTERN_SENT_KEY) === "true" && Boolean(localStorage.getItem(STORAGE_LANTERN_WISH_KEY)),
-
-  /* Date Simulator State */
-  simBaseTimestamp: null,
-  simStartRealTime: 0,
 
   /* Post-Unlock Special Effects */
   wishLanterns: [],
@@ -1511,6 +1509,27 @@ function persistLocalCache() {
     localStorage.setItem(STORAGE_LANTERN_WISH_KEY, state.pierLanternWish);
     localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
   } catch (_) {}
+}
+
+async function performCloudReset(db) {
+  try {
+    for (const slotKey of POLAROID_SLOT_KEYS) {
+      await deleteDoc(doc(db, "rooms", CLOUD_ROOM_ID, "slots", slotKey));
+    }
+    await setDoc(doc(db, "rooms", CLOUD_ROOM_ID), {
+      discoveredStars: [],
+      dec19Unlocked: false,
+      dec19UnlockedCount: 1,
+      dec19Visited: [],
+      usedCoupons: [],
+      pierLanternSent: false,
+      pierLanternWish: "",
+      liveEvent: null,
+      updatedAt: Date.now()
+    });
+  } catch (err) {
+    console.warn("Cloud reset warning:", err);
+  }
 }
 
 async function syncMainStateToCloud(liveEventObj = null) {
@@ -1659,16 +1678,21 @@ function handleRemoteLiveEvent(evt) {
   }
 }
 
-function initCloudSync() {
+async function initCloudSync() {
   try {
     const app = initializeApp(FIREBASE_CONFIG);
     cloudDb = getFirestore(app);
     cloudReady = true;
 
+    if (isResetRequested) {
+      await performCloudReset(cloudDb);
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
+
     const dot = document.getElementById("syncDot");
     if (dot) dot.classList.add("online");
 
-    /* 1. Real-time listener for stars, wish, coupons & live user actions */
     onSnapshot(doc(cloudDb, "rooms", CLOUD_ROOM_ID), (snap) => {
       if (!snap.exists()) {
         initialCloudSnapshotHandled = true;
@@ -1688,6 +1712,8 @@ function initCloudSync() {
         if (d.dec19Unlocked && !state.barry.active && !state.airplane && !isIncomingUnlockAnim) {
           state.barry.active = true;
           state.barry.x = Math.min(0.88, state.marry.x + 0.056);
+        } else if (!d.dec19Unlocked) {
+          state.barry.active = false;
         }
       }
 
@@ -1713,12 +1739,13 @@ function initCloudSync() {
       }
       if (state.pierLanternSent && state.pierLanternWish && state.wishLanterns.length === 0) {
         state.wishButtonReady = true;
+      } else if (!state.pierLanternSent) {
+        state.wishButtonReady = false;
       }
 
       persistLocalCache();
       updateHUD();
 
-      /* Live refresh if user has coupons or wish modal open */
       if (starModal.classList.contains("open") && state.activeStarObj) {
         if (state.activeStarObj.category === "wishViewer") {
           openSavedWishViewerModal();
@@ -1727,7 +1754,6 @@ function initCloudSync() {
         }
       }
 
-      /* Handle Live Event Mirroring */
       if (!initialCloudSnapshotHandled) {
         initialCloudSnapshotHandled = true;
         if (d.liveEvent && d.liveEvent.id) {
@@ -1738,7 +1764,6 @@ function initCloudSync() {
       }
     });
 
-    /* 2. Real-time listener for Polaroid photos & notes */
     onSnapshot(collection(cloudDb, "rooms", CLOUD_ROOM_ID, "slots"), (querySnap) => {
       querySnap.forEach((docSnap) => {
         const slotKey = docSnap.id;
@@ -1762,13 +1787,14 @@ function initCloudSync() {
     });
   } catch (err) {
     console.warn("Firebase init error:", err);
+    if (isResetRequested) {
+      const cleanUrl = window.location.pathname + window.location.hash;
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
   }
 }
 
 function getCurrentDate() {
-  if (state.simBaseTimestamp !== null) {
-    return new Date(state.simBaseTimestamp + (Date.now() - state.simStartRealTime));
-  }
   return new Date();
 }
 
@@ -1853,7 +1879,7 @@ function getMainStarScreenPos(star) {
 function getDec19StarScreenPos(star) {
   const isMobile = canvas.width < 540;
   const centerX = isMobile ? canvas.width * 0.78 : canvas.width * 0.80;
-  const centerY = isMobile ? canvas.height * 0.19 : canvas.height * 0.21;
+  const centerY = isMobile ? canvas.height * 0.20 : canvas.height * 0.21;
   const halfW = isMobile ? Math.min(canvas.width * 0.155, 66) : Math.min(canvas.width * 0.11, 88);
   const halfH = halfW * 0.90;
   return {
@@ -1993,7 +2019,7 @@ function openBirthdayModal() {
   customContentArea.innerHTML = `
     <div class="birthday-box">
       <div class="hearts-row">♥ ✨ 🎂 ✨ ♥</div>
-      Happy birthday my love ♡<br/>You are everything to me
+      Happy birthday my love ♡<br/>You are everything to me ♡
     </div>
   `;
 
@@ -4192,70 +4218,11 @@ document.getElementById("viewWishBtn").onclick = () => {
   openSavedWishViewerModal();
 };
 
-const timeTestToggleBtn = document.getElementById("timeTestToggleBtn");
-const timeTestDrawer = document.getElementById("timeTestDrawer");
-const simDateStatus = document.getElementById("simDateStatus");
-
-timeTestToggleBtn.onclick = () => {
-  timeTestDrawer.classList.toggle("open");
-};
-
-timeTestDrawer.querySelectorAll("button[data-sim]").forEach(btn => {
-  btn.onclick = () => {
-    timeTestDrawer.querySelectorAll("button[data-sim]").forEach(b => b.classList.remove("active-date"));
-    btn.classList.add("active-date");
-    const val = btn.getAttribute("data-sim");
-    if (val === "live") {
-      state.simBaseTimestamp = null;
-      simDateStatus.textContent = "Active: Real Device Date";
-    } else {
-      state.simBaseTimestamp = new Date(val).getTime();
-      state.simStartRealTime = Date.now();
-      simDateStatus.textContent = "Simulating: " + val.replace("T", " ");
-    }
-    timeTestDrawer.classList.remove("open");
-  };
-});
-
-document.getElementById("resetTestBtn").onclick = async () => {
-  localStorage.removeItem(STORAGE_STARS_KEY);
-  localStorage.removeItem(STORAGE_DEC19_KEY);
-  localStorage.removeItem(STORAGE_DEC19_COUNT_KEY);
-  localStorage.removeItem(STORAGE_DEC19_VISITED_KEY);
-  localStorage.removeItem(STORAGE_COUPONS_KEY);
-  localStorage.removeItem(STORAGE_EVENT_MEDIA_KEY);
-  localStorage.removeItem(STORAGE_LANTERN_SENT_KEY);
-  localStorage.removeItem(STORAGE_LANTERN_WISH_KEY);
-  localStorage.removeItem("mel_dec19_reunion_photo_v1");
-  localStorage.removeItem("mel_dec19_reunion_note_v1");
-
-  if (cloudDb && cloudReady) {
-    try {
-      for (const slotKey of POLAROID_SLOT_KEYS) {
-        await deleteDoc(doc(cloudDb, "rooms", CLOUD_ROOM_ID, "slots", slotKey));
-      }
-      await setDoc(doc(cloudDb, "rooms", CLOUD_ROOM_ID), {
-        discoveredStars: [],
-        dec19Unlocked: false,
-        dec19UnlockedCount: 1,
-        dec19Visited: [],
-        usedCoupons: [],
-        pierLanternSent: false,
-        pierLanternWish: "",
-        liveEvent: null,
-        updatedAt: Date.now()
-      });
-    } catch (_) {}
-  }
-
-  location.reload();
-};
-
 function updateHUD() {
   const total = CONFIG.mainStars.length;
   const isOnline = cloudReady;
   document.getElementById("starCounter").innerHTML =
-    `★ ${state.discoveredStars.size} / ${total} <span class="sync-dot ${isOnline ? "online" : ""}" id="syncDot" title="Live Cloud Sync"></span>`;
+    `★ ${state.discoveredStars.size}/${total} <span class="sync-dot ${isOnline ? "online" : ""}" id="syncDot" title="Live Cloud Sync"></span>`;
 
   const viewBdayBtn = document.getElementById("viewBdayBtn");
   viewBdayBtn.style.display = state.discoveredStars.size === total ? "inline-block" : "none";
