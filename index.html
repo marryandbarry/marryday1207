@@ -97,6 +97,28 @@
       color: var(--cyan);
     }
 
+    .sync-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-left: 6px;
+      background: #94a3b8;
+      vertical-align: middle;
+      transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+
+    .sync-dot.online {
+      background: #4ade80;
+      box-shadow: 0 0 7px #4ade80;
+    }
+
+    .sync-dot.pulse {
+      transform: scale(1.45);
+      background: #6be8ff;
+      box-shadow: 0 0 10px #6be8ff;
+    }
+
     .test-drawer {
       position: fixed;
       top: 52px;
@@ -497,7 +519,7 @@
 
   <div class="hud">
     <div class="hud-group">
-      <div class="badge" id="starCounter">★ 0 / 11</div>
+      <div class="badge" id="starCounter">★ 0 / 11 <span class="sync-dot" id="syncDot" title="Live Cloud Sync"></span></div>
       <button class="btn" id="showHatBtn" style="display:none;" title="Show Straw Hat Constellation">👒 SHOW HAT</button>
       <button class="btn cyan-btn" id="viewWishBtn" style="display:none;" title="Read Your Sent Wish">🏮 WISH</button>
     </div>
@@ -551,7 +573,33 @@
 
   <input type="file" id="eventPhotoInput" accept="image/*" style="display:none;" />
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  deleteDoc,
+  onSnapshot,
+  collection
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+/* ============================================================================
+   FIREBASE CONFIGURATION (TOKYO STAR MAP)
+   ============================================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCyJ2oxx-PrvgUxUjKlhON8wqgSwFXDaf8",
+  authDomain: "tokyo-star-map.firebaseapp.com",
+  projectId: "tokyo-star-map",
+  storageBucket: "tokyo-star-map.firebasestorage.app",
+  messagingSenderId: "24422983750",
+  appId: "1:24422983750:web:dcc983f5eb14bcf6184247"
+};
+
+const CLOUD_ROOM_ID = "marry_tokyo_2026";
+const POLAROID_SLOT_KEYS = ["dec2", "dec4", "dec5", "dec6"];
+const SESSION_ID = "sess_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now();
+
 const CONFIG = {
   unlockCode: "1912",
   spriteSources: [
@@ -1289,7 +1337,7 @@ function playInteractionSFX(zoneId) {
 }
 
 /* ============================================================================
-   STATE MANAGEMENT, DATE SIMULATOR & STORAGE
+   STATE MANAGEMENT & STORAGE
    ============================================================================ */
 const STORAGE_STARS_KEY = "mel_bday_stars_v12";
 const STORAGE_DEC19_KEY = "mel_dec19_unlocked_v10";
@@ -1393,6 +1441,286 @@ const state = {
   activeStarObj: null,
   lastFrameTime: performance.now()
 };
+
+/* ============================================================================
+   FIREBASE FIRESTORE REAL-TIME LIVE MIRRORING & SYNC ENGINE
+   ============================================================================ */
+let cloudDb = null;
+let cloudReady = false;
+let initialCloudSnapshotHandled = false;
+let lastProcessedLiveEventId = null;
+
+function pulseSyncDot() {
+  const dot = document.getElementById("syncDot");
+  if (!dot) return;
+  dot.classList.add("pulse");
+  setTimeout(() => dot.classList.remove("pulse"), 350);
+}
+
+function persistLocalCache() {
+  try {
+    localStorage.setItem(STORAGE_STARS_KEY, JSON.stringify([...state.discoveredStars]));
+    localStorage.setItem(STORAGE_DEC19_KEY, String(state.dec19Unlocked));
+    localStorage.setItem(STORAGE_DEC19_COUNT_KEY, String(state.dec19UnlockedCount));
+    localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
+    localStorage.setItem(STORAGE_COUPONS_KEY, JSON.stringify([...state.usedCoupons]));
+    localStorage.setItem(STORAGE_LANTERN_SENT_KEY, String(state.pierLanternSent));
+    localStorage.setItem(STORAGE_LANTERN_WISH_KEY, state.pierLanternWish);
+    localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
+  } catch (_) {}
+}
+
+async function syncMainStateToCloud(liveEventObj = null) {
+  persistLocalCache();
+  if (!cloudDb || !cloudReady) return;
+
+  const docPayload = {
+    discoveredStars: [...state.discoveredStars],
+    dec19Unlocked: state.dec19Unlocked,
+    dec19UnlockedCount: state.dec19UnlockedCount,
+    dec19Visited: [...state.dec19Visited],
+    usedCoupons: [...state.usedCoupons],
+    pierLanternSent: state.pierLanternSent,
+    pierLanternWish: state.pierLanternWish,
+    updatedAt: Date.now()
+  };
+
+  if (liveEventObj) {
+    docPayload.liveEvent = liveEventObj;
+  }
+
+  try {
+    await setDoc(doc(cloudDb, "rooms", CLOUD_ROOM_ID), docPayload, { merge: true });
+  } catch (err) {
+    console.warn("Cloud sync write warning:", err);
+  }
+}
+
+function broadcastLiveAction(type, payload = {}) {
+  const evt = {
+    id: "evt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+    sender: SESSION_ID,
+    timestamp: Date.now(),
+    type,
+    payload
+  };
+  lastProcessedLiveEventId = evt.id;
+  syncMainStateToCloud(evt);
+}
+
+async function syncSlotToCloud(slotKey) {
+  persistLocalCache();
+  if (!cloudDb || !cloudReady) return;
+  const entry = state.eventMedia[slotKey] || { photo: "", note: "" };
+  try {
+    await setDoc(doc(cloudDb, "rooms", CLOUD_ROOM_ID, "slots", slotKey), {
+      photo: entry.photo || "",
+      note: entry.note || "",
+      updatedAt: Date.now()
+    }, { merge: true });
+  } catch (err) {
+    console.warn("Slot cloud sync warning:", err);
+  }
+}
+
+function handleRemoteLiveEvent(evt) {
+  if (!evt || !evt.id) return;
+  if (evt.id === lastProcessedLiveEventId) return;
+  lastProcessedLiveEventId = evt.id;
+
+  if (evt.sender === SESSION_ID) return;
+  if (Date.now() - (evt.timestamp || 0) > 15000) return;
+
+  pulseSyncDot();
+  const p = evt.payload || {};
+  const promenadeY = Math.round(canvas.height * 0.85);
+
+  if (evt.type === "starClick") {
+    let targetStar = null;
+    if (p.category === "main") {
+      const found = CONFIG.mainStars.find(s => s.id === p.starId);
+      if (found) targetStar = { ...found, category: "main" };
+    } else if (p.category === "dec19") {
+      const found = CONFIG.dec19Stars.find(s => s.id === p.starId);
+      if (found) targetStar = { ...found, category: "dec19" };
+    }
+
+    if (targetStar) {
+      const pos = targetStar.category === "main"
+        ? getMainStarScreenPos(targetStar)
+        : getDec19StarScreenPos(targetStar);
+      const targetX = targetStar.category === "main"
+        ? Math.max(0.14, Math.min(0.84, pos.x / canvas.width))
+        : Math.min(0.82, pos.x / canvas.width);
+      startStarInteraction(targetStar, targetX, promenadeY, true);
+    }
+  } else if (evt.type === "modalClose") {
+    if (starModal.classList.contains("open")) {
+      closeStarModal(true);
+    }
+  } else if (evt.type === "dec19Unlock") {
+    if (starModal.classList.contains("open")) {
+      closeStarModal(true);
+    }
+    if (!state.barry.active && !state.airplane) {
+      triggerAirplaneLanding();
+    }
+  } else if (evt.type === "ribbonFireworks") {
+    triggerFireworkShow(5.5);
+    state.hatTargetAlpha = 0;
+    state.showHatButtonReady = true;
+    updateHUD();
+    const pLeft = getMainStarScreenPos(CONFIG.mainStars[5]);
+    const pRight = getMainStarScreenPos(CONFIG.mainStars[10]);
+    showSpeechBubble((pLeft.x + pRight.x) / 2, pLeft.y - 8, "Straw Hat Fireworks! 👒🎆", "#ffd460", 3.0);
+  } else if (evt.type === "showHat") {
+    state.hatTargetAlpha = 1;
+    state.showHatButtonReady = false;
+    updateHUD();
+  } else if (evt.type === "pierLanternSend") {
+    if (starModal.classList.contains("open")) {
+      closeStarModal(true);
+    }
+    const { x, y } = getPierLanternCoords(promenadeY);
+    releaseWishLantern(x, y - 6, p.wishText || state.pierLanternWish || "");
+    updateHUD();
+  } else if (evt.type === "zoneClick") {
+    const zone = state.interactiveZones.find(z => z.id === p.zoneId);
+    if (zone) {
+      if (typeof p.msgIndex === "number") {
+        state.interactionIndices[zone.id] = p.msgIndex;
+      }
+      queueBuildingInteraction(zone, true);
+    }
+  } else if (evt.type === "characterClick") {
+    if (p.who === "marry" || p.who === "barry") {
+      if (typeof p.msgIndex === "number") {
+        state.characterDialogueIndex[p.who] = p.msgIndex;
+      }
+      triggerCharacterDialogue(p.who, true);
+    }
+  } else if (evt.type === "shootingStarCatch") {
+    if (typeof p.noteIndex === "number") {
+      state.shootingStarNoteIndex = p.noteIndex;
+    }
+    const cx = (typeof p.normX === "number" ? p.normX : 0.5) * canvas.width;
+    const cy = (typeof p.normY === "number" ? p.normY : 0.25) * canvas.height;
+    catchShootingStar({ x: cx, y: cy }, true);
+  } else if (evt.type === "walk") {
+    if (typeof p.normX === "number") {
+      clearPendingStarReveal();
+      setMarryWalkDestination(Math.max(0.12, Math.min(0.88, p.normX)));
+      state.marry.pendingStar = null;
+      state.marry.pendingZone = null;
+    }
+  }
+}
+
+function initCloudSync() {
+  try {
+    const app = initializeApp(FIREBASE_CONFIG);
+    cloudDb = getFirestore(app);
+    cloudReady = true;
+
+    const dot = document.getElementById("syncDot");
+    if (dot) dot.classList.add("online");
+
+    /* 1. Real-time listener for stars, wish, coupons & live user actions */
+    onSnapshot(doc(cloudDb, "rooms", CLOUD_ROOM_ID), (snap) => {
+      if (!snap.exists()) {
+        initialCloudSnapshotHandled = true;
+        return;
+      }
+      const d = snap.data();
+
+      if (Array.isArray(d.discoveredStars)) {
+        const valid = d.discoveredStars.filter(id => Number.isInteger(id) && id >= 1 && id <= CONFIG.mainStars.length);
+        state.discoveredStars = new Set(valid);
+        state.unlockedCount = computeContiguousUnlockedCount(state.discoveredStars);
+      }
+
+      if (typeof d.dec19Unlocked === "boolean") {
+        state.dec19Unlocked = d.dec19Unlocked;
+        const isIncomingUnlockAnim = d.liveEvent && d.liveEvent.type === "dec19Unlock" && d.liveEvent.sender !== SESSION_ID;
+        if (d.dec19Unlocked && !state.barry.active && !state.airplane && !isIncomingUnlockAnim) {
+          state.barry.active = true;
+          state.barry.x = Math.min(0.88, state.marry.x + 0.056);
+        }
+      }
+
+      if (typeof d.dec19UnlockedCount === "number") {
+        state.dec19UnlockedCount = state.dec19Unlocked
+          ? Math.max(2, Math.min(CONFIG.dec19Stars.length, d.dec19UnlockedCount))
+          : 1;
+      }
+
+      if (Array.isArray(d.dec19Visited)) {
+        state.dec19Visited = new Set(d.dec19Visited);
+      }
+
+      if (Array.isArray(d.usedCoupons)) {
+        state.usedCoupons = new Set(d.usedCoupons);
+      }
+
+      if (typeof d.pierLanternSent === "boolean") {
+        state.pierLanternSent = d.pierLanternSent;
+      }
+      if (typeof d.pierLanternWish === "string") {
+        state.pierLanternWish = d.pierLanternWish;
+      }
+      if (state.pierLanternSent && state.pierLanternWish && state.wishLanterns.length === 0) {
+        state.wishButtonReady = true;
+      }
+
+      persistLocalCache();
+      updateHUD();
+
+      /* Live refresh if user has coupons or wish modal open */
+      if (starModal.classList.contains("open") && state.activeStarObj) {
+        if (state.activeStarObj.category === "wishViewer") {
+          openSavedWishViewerModal();
+        } else if (state.activeStarObj.category === "dec19" && state.dec19Unlocked && state.activeStarObj.type === "coupons") {
+          renderUnlockedDec19Content(state.activeStarObj);
+        }
+      }
+
+      /* Handle Live Event Mirroring */
+      if (!initialCloudSnapshotHandled) {
+        initialCloudSnapshotHandled = true;
+        if (d.liveEvent && d.liveEvent.id) {
+          lastProcessedLiveEventId = d.liveEvent.id;
+        }
+      } else if (d.liveEvent) {
+        handleRemoteLiveEvent(d.liveEvent);
+      }
+    });
+
+    /* 2. Real-time listener for Polaroid photos & notes */
+    onSnapshot(collection(cloudDb, "rooms", CLOUD_ROOM_ID, "slots"), (querySnap) => {
+      querySnap.forEach((docSnap) => {
+        const slotKey = docSnap.id;
+        const val = docSnap.data();
+        state.eventMedia[slotKey] = {
+          photo: val.photo || "",
+          note: val.note || ""
+        };
+      });
+      persistLocalCache();
+      pulseSyncDot();
+
+      if (
+        starModal.classList.contains("open") &&
+        state.activeStarObj &&
+        state.activeStarObj.slotKey &&
+        !document.getElementById("polaroidNoteEditor")?.classList.contains("open")
+      ) {
+        renderUnlockedDec19Content(state.activeStarObj);
+      }
+    });
+  } catch (err) {
+    console.warn("Firebase init error:", err);
+  }
+}
 
 function getCurrentDate() {
   if (state.simBaseTimestamp !== null) {
@@ -1578,14 +1906,11 @@ function openLanternWishModal() {
 
     state.pierLanternWish = wishVal;
     state.pierLanternSent = true;
-    try {
-      localStorage.setItem(STORAGE_LANTERN_WISH_KEY, wishVal);
-      localStorage.setItem(STORAGE_LANTERN_SENT_KEY, "true");
-    } catch (_) {}
+    broadcastLiveAction("pierLanternSend", { wishText: wishVal });
 
     const promenadeY = Math.round(canvas.height * 0.85);
     const { x, y } = getPierLanternCoords(promenadeY);
-    closeStarModal();
+    closeStarModal(true);
     releaseWishLantern(x, y - 6, wishVal);
     updateHUD();
   };
@@ -1824,7 +2149,7 @@ function updateAndDrawNyeCountdown(dt) {
     if (cd.celebrateTimer <= 0) {
       const targetStar = cd.starObj;
       state.nyeCountdown = null;
-      openStarModal(targetStar);
+      openStarModal(targetStar, true);
     }
   }
 }
@@ -1904,9 +2229,10 @@ function updateAndDrawShootingStar(dt, time) {
   ctx.restore();
 }
 
-function catchShootingStar(ss) {
+function catchShootingStar(ss, isRemote = false) {
   const catchX = ss.x;
   const catchY = ss.y;
+  const usedIdx = state.shootingStarNoteIndex;
   state.shootingStar = null;
   state.nextShootingStarTimer = 38 + Math.random() * 22;
 
@@ -1915,10 +2241,18 @@ function catchShootingStar(ss) {
   spawnPropSparks(catchX, catchY, "#6be8ff", 12);
 
   const notes = CONFIG.shootingStarNotes;
-  const msg = notes[state.shootingStarNoteIndex % notes.length];
-  state.shootingStarNoteIndex++;
+  const msg = notes[usedIdx % notes.length];
+  state.shootingStarNoteIndex = usedIdx + 1;
 
   showSpeechBubble(catchX, Math.max(92, catchY - 6), msg, "#6be8ff", 3.8);
+
+  if (!isRemote) {
+    broadcastLiveAction("shootingStarCatch", {
+      noteIndex: usedIdx,
+      normX: catchX / Math.max(1, canvas.width),
+      normY: catchY / Math.max(1, canvas.height)
+    });
+  }
 }
 
 /* ============================================================================
@@ -2065,7 +2399,6 @@ function drawPokemonCenter(x, groundY, isMobile) {
   ctx.fillStyle = "#38bdf8";
   ctx.fillRect(x, topY + 34, w, 4);
 
-  /* Wide & balanced sign so "POKÉ CENTER" fits comfortably inside */
   const signW = isMobile ? 106 : 122;
   const signX = x + Math.floor((w - signW) / 2);
   const signY = topY - 8;
@@ -2590,27 +2923,35 @@ function setMarryWalkDestination(targetX) {
   }
 }
 
-function triggerCharacterDialogue(who) {
+function triggerCharacterDialogue(who, isRemote = false) {
   playInteractionSFX("character");
 
   if (who === "barry") {
     const list = CONFIG.characterDialogues.barry;
-    const msg = list[state.characterDialogueIndex.barry % list.length];
-    state.characterDialogueIndex.barry++;
+    const usedIdx = state.characterDialogueIndex.barry;
+    const msg = list[usedIdx % list.length];
+    state.characterDialogueIndex.barry = usedIdx + 1;
     const bx = state.barry.x * canvas.width;
     const by = Math.round(canvas.height * 0.85) - 96;
     spawnPropSparks(bx, by + 18, "#6be8ff", 8);
     showSpeechBubble(bx, by, msg, "#6be8ff", 2.9);
+    if (!isRemote) {
+      broadcastLiveAction("characterClick", { who: "barry", msgIndex: usedIdx });
+    }
   } else {
     const list = state.barry.active
       ? CONFIG.characterDialogues.marryWithBarry
       : CONFIG.characterDialogues.marrySolo;
-    const msg = list[state.characterDialogueIndex.marry % list.length];
-    state.characterDialogueIndex.marry++;
+    const usedIdx = state.characterDialogueIndex.marry;
+    const msg = list[usedIdx % list.length];
+    state.characterDialogueIndex.marry = usedIdx + 1;
     const mx = state.marry.x * canvas.width;
     const my = Math.round(canvas.height * 0.85) - 86;
     spawnPropSparks(mx, my + 18, "#ff85a1", 8);
     showSpeechBubble(mx, my, msg, "#ff85a1", 2.9);
+    if (!isRemote) {
+      broadcastLiveAction("characterClick", { who: "marry", msgIndex: usedIdx });
+    }
   }
 }
 
@@ -2690,6 +3031,7 @@ function updateAndRender(time) {
         }
       } else if (state.marry.pendingStar) {
         const starToWatch = state.marry.pendingStar;
+        const isRemoteStar = Boolean(starToWatch.isRemote);
         state.marry.pendingStar = null;
         if (state.barry.active) {
           pickNextCoupleBenchMode();
@@ -2706,7 +3048,7 @@ function updateAndRender(time) {
         clearPendingStarReveal();
         state.starRevealTimer = setTimeout(() => {
           state.starRevealTimer = null;
-          handleStarArrival(starToWatch);
+          handleStarArrival(starToWatch, isRemoteStar);
         }, 1250);
       }
     }
@@ -2908,10 +3250,15 @@ function triggerZoneEffect(zone) {
   }
 }
 
-function queueBuildingInteraction(zone) {
+function queueBuildingInteraction(zone, isRemote = false) {
   clearPendingStarReveal();
   const targetX = Math.max(0.10, Math.min(0.90, zone.walkTargetX));
   state.marry.pendingStar = null;
+
+  if (!isRemote && zone.id !== "pierLantern") {
+    const nextIdx = (state.interactionIndices[zone.id] || 0) % (CONFIG.interactions[zone.id]?.length || 1);
+    broadcastLiveAction("zoneClick", { zoneId: zone.id, msgIndex: nextIdx });
+  }
 
   if (Math.abs(state.marry.x - targetX) <= 0.018 && !state.marry.walking) {
     state.marry.pendingZone = null;
@@ -2926,7 +3273,7 @@ function queueBuildingInteraction(zone) {
   }
 }
 
-function handleStarArrival(starObj) {
+function handleStarArrival(starObj, isRemote = false) {
   if (
     starObj.category === "dec19" &&
     starObj.type === "newyear" &&
@@ -2935,13 +3282,20 @@ function handleStarArrival(starObj) {
   ) {
     startNewYearSkyCountdown(starObj);
   } else {
-    openStarModal(starObj);
+    openStarModal(starObj, isRemote);
   }
 }
 
-function startStarInteraction(starObj, targetX, promenadeY) {
+function startStarInteraction(starObj, targetX, promenadeY, isRemote = false) {
   clearPendingStarReveal();
   state.marry.pendingZone = null;
+
+  if (!isRemote) {
+    broadcastLiveAction("starClick", {
+      category: starObj.category,
+      starId: starObj.id
+    });
+  }
 
   if (Math.abs(state.marry.x - targetX) <= 0.015 && !state.marry.walking) {
     state.marry.pendingStar = null;
@@ -2958,11 +3312,11 @@ function startStarInteraction(starObj, targetX, promenadeY) {
     spawnStardust(targetPos.x, targetPos.y, state.marry.x * canvas.width, promenadeY - 36);
     state.starRevealTimer = setTimeout(() => {
       state.starRevealTimer = null;
-      handleStarArrival(starObj);
+      handleStarArrival(starObj, isRemote);
     }, 850);
   } else {
     setMarryWalkDestination(targetX);
-    state.marry.pendingStar = starObj;
+    state.marry.pendingStar = { ...starObj, isRemote };
   }
 }
 
@@ -3018,7 +3372,7 @@ canvas.addEventListener("click", (e) => {
   }
 
   if (closestTarget) {
-    startStarInteraction(closestTarget.star, closestTarget.targetX, promenadeY);
+    startStarInteraction(closestTarget.star, closestTarget.targetX, promenadeY, false);
     return;
   }
 
@@ -3035,6 +3389,7 @@ canvas.addEventListener("click", (e) => {
           state.showHatButtonReady = true;
           updateHUD();
           showSpeechBubble((rb.x1 + rb.x2) / 2, rb.y1 - 8, "Straw Hat Fireworks! 👒🎆", "#ffd460", 3.0);
+          broadcastLiveAction("ribbonFireworks", {});
         }
       }
       return;
@@ -3054,7 +3409,7 @@ canvas.addEventListener("click", (e) => {
       }
     }
     if (caught) {
-      catchShootingStar(ss);
+      catchShootingStar(ss, false);
       return;
     }
   }
@@ -3074,7 +3429,7 @@ canvas.addEventListener("click", (e) => {
         queueBuildingInteraction({
           id: "pierLantern",
           walkTargetX: lh.anchorX / canvas.width
-        });
+        }, false);
       }
       return;
     }
@@ -3088,7 +3443,7 @@ canvas.addEventListener("click", (e) => {
       clickY >= hb.y - 6 &&
       clickY <= hb.y + hb.h + 6
     ) {
-      triggerCharacterDialogue(hb.who);
+      triggerCharacterDialogue(hb.who, false);
       return;
     }
   }
@@ -3096,7 +3451,7 @@ canvas.addEventListener("click", (e) => {
   /* 6. Tokyo Shops & Tokyo Tower */
   for (const zone of state.interactiveZones) {
     if (clickX >= zone.x && clickX <= zone.x + zone.w && clickY >= zone.y && clickY <= zone.y + zone.h) {
-      queueBuildingInteraction(zone);
+      queueBuildingInteraction(zone, false);
       return;
     }
   }
@@ -3104,9 +3459,11 @@ canvas.addEventListener("click", (e) => {
   /* 7. Walk along the promenade */
   if (clickY > canvas.height * 0.62) {
     clearPendingStarReveal();
-    setMarryWalkDestination(Math.max(0.12, Math.min(0.88, clickX / canvas.width)));
+    const normX = Math.max(0.12, Math.min(0.88, clickX / canvas.width));
+    setMarryWalkDestination(normX);
     state.marry.pendingStar = null;
     state.marry.pendingZone = null;
+    broadcastLiveAction("walk", { normX });
   }
 });
 
@@ -3334,9 +3691,7 @@ eventPhotoInput.addEventListener("change", async (e) => {
   if (optimizedUrl) {
     if (!state.eventMedia[slot]) state.eventMedia[slot] = { photo: "", note: "" };
     state.eventMedia[slot].photo = optimizedUrl;
-    try {
-      localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
-    } catch (_) {}
+    syncSlotToCloud(slot);
     if (state.activeStarObj && state.activeStarObj.slotKey === slot) {
       renderUnlockedDec19Content(state.activeStarObj);
     }
@@ -3344,7 +3699,7 @@ eventPhotoInput.addEventListener("change", async (e) => {
   e.target.value = "";
 });
 
-function openStarModal(star) {
+function openStarModal(star, isRemote = false) {
   state.activeStarObj = star;
   customContentArea.innerHTML = "";
   modalTitle.textContent = star.title;
@@ -3357,9 +3712,11 @@ function openStarModal(star) {
     modalText.textContent = star.text;
 
     state.discoveredStars.add(star.id);
-    localStorage.setItem(STORAGE_STARS_KEY, JSON.stringify([...state.discoveredStars]));
     state.unlockedCount = computeContiguousUnlockedCount(state.discoveredStars);
     updateHUD();
+    if (!isRemote) {
+      syncMainStateToCloud();
+    }
 
     const mediaPath = star.media || star.photo;
     playStarMediaReveal(mediaPath, star.id);
@@ -3381,13 +3738,11 @@ function openStarModal(star) {
           state.dec19Unlocked = true;
           state.dec19UnlockedCount = 2;
           state.dec19Visited.add("dec1");
-          localStorage.setItem(STORAGE_DEC19_KEY, "true");
-          localStorage.setItem(STORAGE_DEC19_COUNT_KEY, "2");
-          localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
 
           updateHUD();
-          closeStarModal();
+          closeStarModal(true);
           triggerAirplaneLanding();
+          broadcastLiveAction("dec19Unlock", {});
         } else {
           alert("Wrong code ✨");
         }
@@ -3397,14 +3752,15 @@ function openStarModal(star) {
         renderDateLockedTeaser(star);
       } else {
         state.dec19Visited.add(star.id);
-        localStorage.setItem(STORAGE_DEC19_VISITED_KEY, JSON.stringify([...state.dec19Visited]));
 
         const starIdx = CONFIG.dec19Stars.findIndex(s => s.id === star.id);
         if (starIdx + 1 === state.dec19UnlockedCount && state.dec19UnlockedCount < CONFIG.dec19Stars.length) {
           state.dec19UnlockedCount++;
-          localStorage.setItem(STORAGE_DEC19_COUNT_KEY, String(state.dec19UnlockedCount));
         }
 
+        if (!isRemote) {
+          syncMainStateToCloud();
+        }
         renderUnlockedDec19Content(star);
       }
     }
@@ -3441,10 +3797,13 @@ function renderDateLockedTeaser(star) {
   }
 }
 
-function closeStarModal() {
+function closeStarModal(isRemote = false) {
   starModal.classList.remove("open");
   resetStarMediaElements();
   state.marry.gazingStar = null;
+  if (!isRemote) {
+    broadcastLiveAction("modalClose", {});
+  }
 }
 
 function renderPolaroidEventCard(star, introText) {
@@ -3503,9 +3862,7 @@ function renderPolaroidEventCard(star, introText) {
   const saveNote = () => {
     if (!state.eventMedia[slot]) state.eventMedia[slot] = { photo: "", note: "" };
     state.eventMedia[slot].note = noteInput.value.trim();
-    try {
-      localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
-    } catch (_) {}
+    syncSlotToCloud(slot);
     renderUnlockedDec19Content(star);
   };
 
@@ -3530,9 +3887,7 @@ function renderPolaroidEventCard(star, introText) {
     clearBtn.onclick = () => {
       if (state.eventMedia[slot]) {
         state.eventMedia[slot].photo = "";
-        try {
-          localStorage.setItem(STORAGE_EVENT_MEDIA_KEY, JSON.stringify(state.eventMedia));
-        } catch (_) {}
+        syncSlotToCloud(slot);
       }
       renderUnlockedDec19Content(star);
     };
@@ -3589,7 +3944,7 @@ function renderUnlockedDec19Content(star) {
         const cid = el.getAttribute("data-cid");
         if (state.usedCoupons.has(cid)) state.usedCoupons.delete(cid);
         else state.usedCoupons.add(cid);
-        localStorage.setItem(STORAGE_COUPONS_KEY, JSON.stringify([...state.usedCoupons]));
+        syncMainStateToCloud();
         renderUnlockedDec19Content(star);
       };
     });
@@ -3737,13 +4092,14 @@ replayPixelBtn.onclick = () => {
   }
 };
 
-document.getElementById("closeModalBtn").onclick = closeStarModal;
-document.getElementById("okModalBtn").onclick = closeStarModal;
+document.getElementById("closeModalBtn").onclick = () => closeStarModal(false);
+document.getElementById("okModalBtn").onclick = () => closeStarModal(false);
 
 document.getElementById("showHatBtn").onclick = () => {
   state.hatTargetAlpha = 1;
   state.showHatButtonReady = false;
   updateHUD();
+  broadcastLiveAction("showHat", {});
 };
 
 document.getElementById("viewWishBtn").onclick = () => {
@@ -3775,7 +4131,7 @@ timeTestDrawer.querySelectorAll("button[data-sim]").forEach(btn => {
   };
 });
 
-document.getElementById("resetTestBtn").onclick = () => {
+document.getElementById("resetTestBtn").onclick = async () => {
   localStorage.removeItem(STORAGE_STARS_KEY);
   localStorage.removeItem(STORAGE_DEC19_KEY);
   localStorage.removeItem(STORAGE_DEC19_COUNT_KEY);
@@ -3786,12 +4142,34 @@ document.getElementById("resetTestBtn").onclick = () => {
   localStorage.removeItem(STORAGE_LANTERN_WISH_KEY);
   localStorage.removeItem("mel_dec19_reunion_photo_v1");
   localStorage.removeItem("mel_dec19_reunion_note_v1");
+
+  if (cloudDb && cloudReady) {
+    try {
+      for (const slotKey of POLAROID_SLOT_KEYS) {
+        await deleteDoc(doc(cloudDb, "rooms", CLOUD_ROOM_ID, "slots", slotKey));
+      }
+      await setDoc(doc(cloudDb, "rooms", CLOUD_ROOM_ID), {
+        discoveredStars: [],
+        dec19Unlocked: false,
+        dec19UnlockedCount: 1,
+        dec19Visited: [],
+        usedCoupons: [],
+        pierLanternSent: false,
+        pierLanternWish: "",
+        liveEvent: null,
+        updatedAt: Date.now()
+      });
+    } catch (_) {}
+  }
+
   location.reload();
 };
 
 function updateHUD() {
   const total = CONFIG.mainStars.length;
-  document.getElementById("starCounter").textContent = `★ ${state.discoveredStars.size} / ${total}`;
+  const isOnline = cloudReady;
+  document.getElementById("starCounter").innerHTML =
+    `★ ${state.discoveredStars.size} / ${total} <span class="sync-dot ${isOnline ? "online" : ""}" id="syncDot" title="Live Cloud Sync"></span>`;
 
   const showHatBtn = document.getElementById("showHatBtn");
   showHatBtn.style.display = state.showHatButtonReady ? "inline-block" : "none";
@@ -3816,6 +4194,8 @@ function updateHUD() {
     hintBar.innerHTML = "Tap the stars, shops,<br/>or characters ✨";
   }
 }
+
+initCloudSync();
 updateHUD();
 </script>
 </body>
