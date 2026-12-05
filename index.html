@@ -376,6 +376,26 @@
       word-break: break-word;
     }
 
+    .birthday-box {
+      background: linear-gradient(180deg, rgba(255, 212, 96, 0.16) 0%, rgba(255, 133, 161, 0.14) 100%);
+      border: 2px solid var(--gold);
+      padding: 20px 16px;
+      text-align: center;
+      margin-bottom: 14px;
+      color: #fff8dc;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.65;
+      box-shadow: 0 0 18px rgba(255, 212, 96, 0.22);
+    }
+
+    .birthday-box .hearts-row {
+      font-size: 20px;
+      margin-bottom: 6px;
+      letter-spacing: 4px;
+      color: #ff85a1;
+    }
+
     .coupon-list {
       display: flex;
       flex-direction: column;
@@ -1314,6 +1334,15 @@ function playInteractionSFX(zoneId) {
     } else if (zoneId === "star") {
       playTone(ctx, 783.99, now, 0.14, "triangle", 0.07);
       playTone(ctx, 1046.50, now + 0.11, 0.26, "triangle", 0.07);
+    } else if (zoneId === "birthday") {
+      [
+        { f: 523.25, t: 0.00, d: 0.16 },
+        { f: 523.25, t: 0.18, d: 0.16 },
+        { f: 587.33, t: 0.38, d: 0.32 },
+        { f: 523.25, t: 0.74, d: 0.32 },
+        { f: 698.46, t: 1.10, d: 0.32 },
+        { f: 659.25, t: 1.46, d: 0.56 }
+      ].forEach(n => playTone(ctx, n.f, now + n.t, n.d, "triangle", 0.08));
     } else if (zoneId === "shootingStar") {
       [1046.50, 1318.51, 1567.98, 2093.00].forEach((f, idx) => {
         playTone(ctx, f, now + idx * 0.06, 0.32, "sine", 0.07);
@@ -1376,6 +1405,7 @@ const COUPLE_BENCH_MODES = ["gaze", "kiss", "smile"];
 const state = {
   discoveredStars: initialDiscoveredSet,
   unlockedCount: computeContiguousUnlockedCount(initialDiscoveredSet),
+  pendingBirthdayCelebration: false,
   dec19Unlocked: savedDec19Unlocked,
   dec19UnlockedCount: savedDec19Unlocked ? Math.max(2, savedDec19Count) : 1,
   dec19Visited: new Set(savedDec19Visited),
@@ -1935,6 +1965,33 @@ function openSavedWishViewerModal() {
       “${escapeHtml(state.pierLanternWish)}”
     </div>
   `;
+
+  starModal.classList.add("open");
+}
+
+function openBirthdayModal() {
+  state.activeStarObj = { category: "birthday" };
+  resetStarMediaElements();
+  modalCard.classList.remove("cyan-theme");
+  photoFrame.style.display = "none";
+  modalTitle.textContent = "🎂 Happy Birthday, Marry! ✨";
+  modalText.textContent = "The Straw Hat constellation is complete! Tap the 19.12 star in the top right whenever you're ready ✨";
+
+  customContentArea.innerHTML = `
+    <div class="birthday-box">
+      <div class="hearts-row">♥ ✨ 🎂 ✨ ♥</div>
+      Happy birthday my love ♡<br/>you are everything to me
+    </div>
+  `;
+
+  playInteractionSFX("birthday");
+  const mx = state.marry.x * canvas.width;
+  const promenadeY = Math.round(canvas.height * 0.85);
+  spawnPropSparks(mx, promenadeY - 70, "#ffd460", 20);
+  spawnPropSparks(mx, promenadeY - 70, "#ff85a1", 20);
+
+  const pTop = getMainStarScreenPos(CONFIG.mainStars[7]);
+  spawnPropSparks(pTop.x, pTop.y, "#ffd460", 18);
 
   starModal.classList.add("open");
 }
@@ -3711,7 +3768,12 @@ function openStarModal(star, isRemote = false) {
     photoFrame.style.display = "flex";
     modalText.textContent = star.text;
 
+    const wasAlreadyComplete = state.discoveredStars.size === CONFIG.mainStars.length;
     state.discoveredStars.add(star.id);
+    if (!wasAlreadyComplete && state.discoveredStars.size === CONFIG.mainStars.length) {
+      state.pendingBirthdayCelebration = true;
+    }
+
     state.unlockedCount = computeContiguousUnlockedCount(state.discoveredStars);
     updateHUD();
     if (!isRemote) {
@@ -3803,6 +3865,13 @@ function closeStarModal(isRemote = false) {
   state.marry.gazingStar = null;
   if (!isRemote) {
     broadcastLiveAction("modalClose", {});
+  }
+
+  if (state.pendingBirthdayCelebration) {
+    state.pendingBirthdayCelebration = false;
+    setTimeout(() => {
+      openBirthdayModal();
+    }, 220);
   }
 }
 
