@@ -540,6 +540,7 @@
   <div class="hud">
     <div class="hud-group">
       <div class="badge" id="starCounter">★ 0 / 11 <span class="sync-dot" id="syncDot" title="Live Cloud Sync"></span></div>
+      <button class="btn" id="viewBdayBtn" style="display:none;" title="Read Birthday Note">🎂 B-DAY</button>
       <button class="btn" id="showHatBtn" style="display:none;" title="Show Straw Hat Constellation">👒 SHOW HAT</button>
       <button class="btn cyan-btn" id="viewWishBtn" style="display:none;" title="Read Your Sent Wish">🏮 WISH</button>
     </div>
@@ -681,9 +682,21 @@ const CONFIG = {
   ],
 
   coupons: [
-    { id: "c1", title: "Comiket / Queue Joker", desc: "Pass any waiting-in-line duty completely over to me whenever you want." },
-    { id: "c2", title: "Route Captain Card", desc: "Cancel the day's Tokyo itinerary and redraw the entire route just the way you want." },
-    { id: "c3", title: "Unlimited Coffee & Dessert Pass", desc: "Order anything you want at a café of your choice without looking at the bill." }
+    {
+      id: "c1",
+      title: "Crane & Gachapon Joker",
+      desc: "Unlimited coins and tries at Sunshine City Gachapon, Everyday Tottokiya, or any crane & capsule machine across Tokyo!"
+    },
+    {
+      id: "c2",
+      title: "All You Wanna Order or Get Joker",
+      desc: "Whether it's ordering whatever you crave at restaurants & street stalls or picking out anything that catches your eye—no limits, all on me!"
+    },
+    {
+      id: "c3",
+      title: "Plan & Route Changer Joker",
+      desc: "Cancel, swap, or completely redraw any day's Tokyo itinerary across Shibuya, Harajuku, Asakusa, or Odaiba anytime you want."
+    }
   ],
 
   interactions: {
@@ -1980,7 +1993,7 @@ function openBirthdayModal() {
   customContentArea.innerHTML = `
     <div class="birthday-box">
       <div class="hearts-row">♥ ✨ 🎂 ✨ ♥</div>
-      Happy birthday my love ♡<br/>you are everything to me
+      Happy birthday my love ♡<br/>You are everything to me
     </div>
   `;
 
@@ -4164,6 +4177,10 @@ replayPixelBtn.onclick = () => {
 document.getElementById("closeModalBtn").onclick = () => closeStarModal(false);
 document.getElementById("okModalBtn").onclick = () => closeStarModal(false);
 
+document.getElementById("viewBdayBtn").onclick = () => {
+  openBirthdayModal();
+};
+
 document.getElementById("showHatBtn").onclick = () => {
   state.hatTargetAlpha = 1;
   state.showHatButtonReady = false;
@@ -4239,6 +4256,9 @@ function updateHUD() {
   const isOnline = cloudReady;
   document.getElementById("starCounter").innerHTML =
     `★ ${state.discoveredStars.size} / ${total} <span class="sync-dot ${isOnline ? "online" : ""}" id="syncDot" title="Live Cloud Sync"></span>`;
+
+  const viewBdayBtn = document.getElementById("viewBdayBtn");
+  viewBdayBtn.style.display = state.discoveredStars.size === total ? "inline-block" : "none";
 
   const showHatBtn = document.getElementById("showHatBtn");
   showHatBtn.style.display = state.showHatButtonReady ? "inline-block" : "none";
